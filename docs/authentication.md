@@ -21,6 +21,9 @@ flow.
 
 Protected page and API requests are checked by `proxy.ts`. Server data access
 also requires a valid Supabase user and resolves that user's farm.
+Public pages also pass through the proxy so Supabase can refresh or clear
+stale session cookies before the layout renders. If Supabase rejects a refresh
+token, that request is treated as signed out; the user can sign in again.
 
 ## Session expiration
 

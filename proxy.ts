@@ -43,10 +43,6 @@ function copyCookies(from: NextResponse, to: NextResponse) {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (publicPaths.has(pathname)) {
-    return NextResponse.next();
-  }
-
   if (sessionApiPaths.has(pathname)) {
     return NextResponse.next();
   }
@@ -60,6 +56,10 @@ export async function proxy(request: NextRequest) {
 
   const config = getSupabasePublicConfig();
   if (!config) {
+    if (publicPaths.has(pathname)) {
+      return NextResponse.next();
+    }
+
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     return NextResponse.redirect(loginUrl);
@@ -114,10 +114,18 @@ export async function proxy(request: NextRequest) {
 
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) {
+    if (publicPaths.has(pathname)) {
+      return response;
+    }
+
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("from", pathname);
     return copyCookies(response, NextResponse.redirect(loginUrl));
+  }
+
+  if (publicPaths.has(pathname)) {
+    return response;
   }
 
   if (!sessionMetadata) {

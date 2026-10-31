@@ -90,7 +90,11 @@ export default async function RootLayout({
   if (getSupabasePublicConfig()) {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.auth.getUser();
-    if (error && error.name !== "AuthSessionMissingError") {
+    if (
+      error &&
+      error.name !== "AuthSessionMissingError" &&
+      error.code !== "refresh_token_not_found"
+    ) {
       throw new Error(`Could not load the signed-in user: ${error.message}`);
     }
     if (data.user) settings = await getSettings();
