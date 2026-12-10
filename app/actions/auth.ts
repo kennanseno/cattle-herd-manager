@@ -82,6 +82,7 @@ export async function loginAction(
     typeof destination === "string" &&
       destination.startsWith("/") &&
       !destination.startsWith("//") &&
+      destination !== "/" &&
       !destination.startsWith("/login")
       ? destination
       : "/dashboard",

@@ -107,7 +107,6 @@ function PdfNode({ cattle, tag, root }: { cattle?: Cattle; tag?: string; root?: 
     return (
       <View style={styles.treeNodeDashed}>
         <Text style={styles.treeNodeTag}>{tag || "—"}</Text>
-        <Text style={styles.treeNodeSub}>Not in record</Text>
       </View>
     )
   }
