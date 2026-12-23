@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAllFinances, createFinance } from "@/lib/data";
+import { getAllFinances, createFinance, getPaginatedFinances } from "@/lib/data";
 import { z } from "zod";
 
 const financeSchema = z.object({
@@ -16,8 +16,20 @@ const financeSchema = z.object({
   { message: "End date must be on or after the start date.", path: ["dateTo"] },
 );
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const searchParams = new URL(request.url).searchParams;
+    if (searchParams.get("page") !== null || searchParams.get("search") !== null) {
+      return NextResponse.json(await getPaginatedFinances({
+        page: Number.parseInt(searchParams.get("page") ?? "1", 10) || 1,
+        pageSize: Number.parseInt(searchParams.get("pageSize") ?? "20", 10) || 20,
+        search: searchParams.get("search") ?? "",
+        year: searchParams.get("year") ?? "all",
+        category: searchParams.get("category") ?? "all",
+        sortKey: (searchParams.get("sort") ?? "date") as "date" | "type" | "category" | "amount",
+        sortDir: searchParams.get("dir") === "asc" ? "asc" : "desc",
+      }));
+    }
     return NextResponse.json(await getAllFinances());
   } catch (error) {
     console.error("GET /api/finances failed:", error);

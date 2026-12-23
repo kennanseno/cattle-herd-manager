@@ -1,10 +1,21 @@
 import { NextResponse } from "next/server";
-import { getAllBreeding, createBreeding } from "@/lib/data";
+import { getAllBreeding, createBreeding, getPaginatedBreeding } from "@/lib/data";
 import type { BreedingRecord } from "@/types";
 import { breedingSchema } from "@/lib/validation";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const searchParams = new URL(request.url).searchParams;
+    if (searchParams.get("page") !== null || searchParams.get("search") !== null) {
+      return NextResponse.json(await getPaginatedBreeding({
+        page: Number.parseInt(searchParams.get("page") ?? "1", 10) || 1,
+        pageSize: Number.parseInt(searchParams.get("pageSize") ?? "20", 10) || 20,
+        search: searchParams.get("search") ?? "",
+        status: (searchParams.get("status") ?? "all") as "all" | BreedingRecord["status"],
+        sortKey: (searchParams.get("sort") ?? "breedDate") as "breedDate" | "possibleCalvingDate" | "status",
+        sortDir: searchParams.get("dir") === "asc" ? "asc" : "desc",
+      }));
+    }
     return NextResponse.json(await getAllBreeding());
   } catch {
     return NextResponse.json({ error: "Failed to fetch breeding records" }, { status: 500 });

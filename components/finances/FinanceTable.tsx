@@ -22,6 +22,7 @@ import { InfoTooltip } from "@/components/ui/info-tooltip"
 import type { FinanceRecord, Cattle } from "@/types"
 import { formatDateRange, formatPHP, cn } from "@/lib/utils"
 import { PaginationBar } from "@/components/ui/pagination-bar"
+import { useServerTableQuery } from "@/lib/useServerTableQuery"
 
 type SortKey = "date" | "type" | "category" | "amount"
 
@@ -46,70 +47,60 @@ function SortIcon({ k, sortKey, dir }: { k: string; sortKey: string; dir: "asc" 
 
 interface FinanceTableProps {
   records: FinanceRecord[]
+  allRecords: FinanceRecord[]
   allCattle: Cattle[]
+  page: number
+  pageSize: number
+  total: number
+  initialSearch: string
+  initialYear: string
+  initialCategory: string
+  initialSortKey: SortKey
+  initialSortDir: "asc" | "desc"
 }
 
-export function FinanceTable({ records, allCattle }: FinanceTableProps) {
+export function FinanceTable({
+  records,
+  allRecords,
+  allCattle,
+  page,
+  pageSize,
+  total,
+  initialSearch,
+  initialYear,
+  initialCategory,
+  initialSortKey,
+  initialSortDir,
+}: FinanceTableProps) {
   const router = useRouter()
   const [, startTransition] = useTransition()
-  const [search, setSearch] = useState("")
-  const [filterYear, setFilterYear] = useState("all")
-  const [filterCategory, setFilterCategory] = useState("all")
-  const PAGE_SIZE = 20
-  const [page, setPage] = useState(1)
+  const [filterYear, setFilterYear] = useState(initialYear)
+  const [filterCategory, setFilterCategory] = useState(initialCategory)
+  const { search, setSearch, sortKey, sortDir, setFilter, toggleSort, goToPage } = useServerTableQuery<SortKey>({
+    pathname: "/finances",
+    initialSearch,
+    initialSortKey,
+    initialSortDir,
+  })
   const [formOpen, setFormOpen] = useState(false)
   const [editRecord, setEditRecord] = useState<FinanceRecord | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<FinanceRecord | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const [sortKey, setSortKey] = useState<SortKey>("date")
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc")
-
-  function toggleSort(key: SortKey) {
-    if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"))
-    else { setSortKey(key); setSortDir(key === "date" ? "desc" : "asc") }
-    setPage(1)
-  }
-
-  const years = Array.from(new Set(records.flatMap((r) => [r.date.slice(0, 4), r.dateTo?.slice(0, 4)].filter((year): year is string => Boolean(year))))).sort().reverse()
+  const years = Array.from(new Set(allRecords.flatMap((r) => [r.date.slice(0, 4), r.dateTo?.slice(0, 4)].filter((year): year is string => Boolean(year))))).sort().reverse()
   if (filterYear !== "all" && !years.includes(filterYear)) years.unshift(filterYear)
-  const categories = Array.from(new Set(records.map((r) => r.category.trim() || "Uncategorized"))).sort()
+  const categories = Array.from(new Set(allRecords.map((r) => r.category.trim() || "Uncategorized"))).sort()
 
-  const filtered = records
-    .filter((r) => {
-      const recordYears = [r.date.slice(0, 4), r.dateTo?.slice(0, 4)].filter((year): year is string => Boolean(year))
-      if (filterYear !== "all" && !recordYears.includes(filterYear)) return false
-      if (filterCategory !== "all" && (r.category.trim() || "Uncategorized") !== filterCategory) return false
-      if (!search) return true
-      const q = search.toLowerCase()
-      return r.category.toLowerCase().includes(q) || r.description?.toLowerCase().includes(q)
-    })
-
-  const sorted = [...filtered].sort((a, b) => {
-    const dir = sortDir === "asc" ? 1 : -1
-    switch (sortKey) {
-      case "date": return a.date < b.date ? dir * -1 : a.date > b.date ? dir : 0
-      case "type": return a.type < b.type ? -dir : a.type > b.type ? dir : 0
-      case "category": return a.category.localeCompare(b.category) * dir
-      case "amount": return (parseFloat(a.amount || "0") - parseFloat(b.amount || "0")) * dir
-      default: return 0
-    }
-  })
-
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const currentPage = Math.min(page, pageCount)
-  const paginated = sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
-
-  const totalIncome = filtered.filter((r) => r.type === "income").reduce((s, r) => s + parseFloat(r.amount || "0"), 0)
-  const totalExpense = filtered.filter((r) => r.type === "expense").reduce((s, r) => s + parseFloat(r.amount || "0"), 0)
-  const incomeByCategory = getCategoryTotals(filtered, "income")
-  const expenseByCategory = getCategoryTotals(filtered, "expense")
+  const totalIncome = records.filter((r) => r.type === "income").reduce((s, r) => s + parseFloat(r.amount || "0"), 0)
+  const totalExpense = records.filter((r) => r.type === "expense").reduce((s, r) => s + parseFloat(r.amount || "0"), 0)
+  const incomeByCategory = getCategoryTotals(records, "income")
+  const expenseByCategory = getCategoryTotals(records, "expense")
   const netBalance = totalIncome - totalExpense
 
   function exportToPDF() {
     const yearLabel = filterYear === "all" ? "All Years" : filterYear
     const categoryLabel = filterCategory === "all" ? "All Categories" : filterCategory
     const searchLabel = search ? ` · Search: "${search}"` : ""
-    const rows = sorted.map((r) => `
+    const rows = records.map((r) => `
       <tr>
         <td>${formatDateRange(r.date, r.dateTo)}</td>
         <td><span class="${r.type === "income" ? "badge-income" : "badge-expense"}">${r.type}</span></td>
@@ -140,7 +131,7 @@ export function FinanceTable({ records, allCattle }: FinanceTableProps) {
       @media print { body { padding:20px; } @page { margin:15mm; } }
     </style></head><body>
       <h1>Finance Report</h1>
-      <p class="meta">${yearLabel} · ${categoryLabel}${searchLabel} &middot; ${sorted.length} transaction${sorted.length !== 1 ? "s" : ""} &middot; Exported ${new Date().toLocaleDateString("en-AU", { day:"numeric", month:"long", year:"numeric" })}</p>
+      <p class="meta">${yearLabel} · ${categoryLabel}${searchLabel} &middot; ${records.length} transaction${records.length !== 1 ? "s" : ""} &middot; Exported ${new Date().toLocaleDateString("en-AU", { day:"numeric", month:"long", year:"numeric" })}</p>
       <div class="summary">
         <div class="summary-card"><div class="summary-label">Total Income</div><div class="summary-value income">${formatPHP(totalIncome)}</div></div>
         <div class="summary-card"><div class="summary-label">Total Expenses</div><div class="summary-value expense">${formatPHP(totalExpense)}</div></div>
@@ -230,7 +221,7 @@ export function FinanceTable({ records, allCattle }: FinanceTableProps) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <Select value={filterYear} onValueChange={(value) => { setFilterYear(value); setPage(1) }}>
+        <Select value={filterYear} onValueChange={(value) => { setFilterYear(value); setFilter("year", value) }}>
           <SelectTrigger className="w-32">
             <SelectValue />
           </SelectTrigger>
@@ -239,7 +230,7 @@ export function FinanceTable({ records, allCattle }: FinanceTableProps) {
             {years.map((year) => <SelectItem key={year} value={year}>{year}</SelectItem>)}
           </SelectContent>
         </Select>
-        <Select value={filterCategory} onValueChange={(value) => { setFilterCategory(value); setPage(1) }}>
+        <Select value={filterCategory} onValueChange={(value) => { setFilterCategory(value); setFilter("category", value) }}>
           <SelectTrigger className="w-40">
             <SelectValue />
           </SelectTrigger>
@@ -248,7 +239,7 @@ export function FinanceTable({ records, allCattle }: FinanceTableProps) {
             {categories.map((category) => <SelectItem key={category} value={category}>{category}</SelectItem>)}
           </SelectContent>
         </Select>
-        <Button variant="outline" onClick={exportToPDF} disabled={sorted.length === 0}>
+        <Button variant="outline" onClick={exportToPDF} disabled={records.length === 0}>
           <FileDown className="mr-2 h-4 w-4" /> Export PDF
         </Button>
         <Button onClick={() => { setEditRecord(null); setFormOpen(true) }}>
@@ -278,14 +269,14 @@ export function FinanceTable({ records, allCattle }: FinanceTableProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filtered.length === 0 ? (
+            {records.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
                   {records.length === 0 ? "No transactions yet." : "No transactions match your search."}
                 </TableCell>
               </TableRow>
             ) : (
-              paginated.map((r) => (
+              records.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell>{formatDateRange(r.date, r.dateTo)}</TableCell>
                   <TableCell>
@@ -320,7 +311,7 @@ export function FinanceTable({ records, allCattle }: FinanceTableProps) {
         </Table>
       </div>
 
-      <PaginationBar page={currentPage} pageSize={PAGE_SIZE} total={filtered.length} onPage={setPage} label="transactions" />
+      <PaginationBar page={page} pageSize={pageSize} total={total} onPage={goToPage} label="transactions" />
 
       <FinanceForm
         open={formOpen}

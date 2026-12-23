@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useCallback, useEffect, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import {
@@ -47,55 +47,74 @@ function ageLabel(dob: string) {
 
 interface CattleTableProps {
   cattle: Cattle[]
+  allCattle: Cattle[]
+  breeds: string[]
+  page: number
+  pageSize: number
+  total: number
+  initialSearch: string
+  initialStatus: Cattle["status"] | "all"
+  initialSex: Cattle["sex"] | "all"
+  initialBreed: string
+  initialSortKey: SortKey
+  initialSortDir: "asc" | "desc"
 }
 
-export function CattleTable({ cattle }: CattleTableProps) {
+export function CattleTable({
+  cattle,
+  allCattle,
+  breeds,
+  page,
+  pageSize,
+  total,
+  initialSearch,
+  initialStatus,
+  initialSex,
+  initialBreed,
+  initialSortKey,
+  initialSortDir,
+}: CattleTableProps) {
   const router = useRouter()
   const [, startTransition] = useTransition()
-  const [search, setSearch] = useState("")
-  const [filterSex, setFilterSex] = useState("all")
-  const [filterStatus, setFilterStatus] = useState("active")
-  const [filterBreed, setFilterBreed] = useState("all")
-  const [sortKey, setSortKey] = useState<SortKey>("tagNumber")
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc")
-  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState(initialSearch)
+  const [filterSex, setFilterSex] = useState(initialSex)
+  const [filterStatus, setFilterStatus] = useState(initialStatus)
+  const [filterBreed, setFilterBreed] = useState(initialBreed)
+  const [sortKey, setSortKey] = useState<SortKey>(initialSortKey)
+  const [sortDir, setSortDir] = useState<"asc" | "desc">(initialSortDir)
   const [formOpen, setFormOpen] = useState(false)
   const [editCattle, setEditCattle] = useState<Cattle | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Cattle | null>(null)
   const [deleting, setDeleting] = useState(false)
 
-  const PAGE_SIZE = 20
-  const breeds = Array.from(new Set(cattle.map((c) => c.breed).filter(Boolean)))
+  const updateQuery = useCallback((updates: Record<string, string | null>) => {
+    const params = new URLSearchParams(window.location.search)
+    for (const [key, value] of Object.entries(updates)) {
+      if (!value || value === "all" || (key === "status" && value === "all")) params.delete(key)
+      else params.set(key, value)
+    }
+    params.delete("page")
+    router.replace(`/cattle${params.size > 0 ? `?${params.toString()}` : ""}`)
+  }, [router])
 
-  const filtered = cattle
-    .filter((c) => {
-      if (filterStatus !== "all" && c.status !== filterStatus) return false
-      if (filterSex !== "all" && c.sex !== filterSex) return false
-      if (filterBreed !== "all" && c.breed !== filterBreed) return false
-      if (search) {
-        const q = search.toLowerCase()
-        return (
-          c.tagNumber.toLowerCase().includes(q) ||
-          c.nickname?.toLowerCase().includes(q) ||
-          c.breed.toLowerCase().includes(q) ||
-          c.sireTagNumber?.toLowerCase().includes(q) ||
-          c.damTagNumber?.toLowerCase().includes(q)
-        )
-      }
-      return true
-    })
-    .sort((a, b) => {
-      const dir = sortDir === "asc" ? 1 : -1
-      return a[sortKey] < b[sortKey] ? -dir : a[sortKey] > b[sortKey] ? dir : 0
-    })
+  function goToPage(nextPage: number) {
+    const params = new URLSearchParams(window.location.search)
+    params.set("page", String(nextPage))
+    router.replace(`/cattle?${params.toString()}`)
+  }
 
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const currentPage = Math.min(page, pageCount)
-  const paginated = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      updateQuery({ search: search.trim() || null })
+    }, 300)
+    return () => window.clearTimeout(timeout)
+  }, [search, updateQuery])
 
   function toggleSort(key: SortKey) {
-    if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"))
-    else { setSortKey(key); setSortDir("asc") }
+    const nextDir = sortKey === key ? (sortDir === "asc" ? "desc" : "asc") : "asc"
+    setSortKey(key)
+    setSortDir(nextDir)
+    updateQuery({ sort: key, dir: nextDir })
   }
 
   async function handleDelete() {
@@ -127,7 +146,11 @@ export function CattleTable({ cattle }: CattleTableProps) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <Select value={filterStatus} onValueChange={setFilterStatus}>
+        <Select value={filterStatus} onValueChange={(value) => {
+          const next = value as Cattle["status"] | "all"
+          setFilterStatus(next)
+          updateQuery({ status: next === "all" ? null : next })
+        }}>
           <SelectTrigger className="w-32">
             <SelectValue />
           </SelectTrigger>
@@ -138,7 +161,11 @@ export function CattleTable({ cattle }: CattleTableProps) {
             <SelectItem value="deceased">Deceased</SelectItem>
           </SelectContent>
         </Select>
-        <Select value={filterSex} onValueChange={setFilterSex}>
+        <Select value={filterSex} onValueChange={(value) => {
+          const next = value as Cattle["sex"] | "all"
+          setFilterSex(next)
+          updateQuery({ sex: next === "all" ? null : next })
+        }}>
           <SelectTrigger className="w-28">
             <SelectValue />
           </SelectTrigger>
@@ -149,7 +176,10 @@ export function CattleTable({ cattle }: CattleTableProps) {
           </SelectContent>
         </Select>
         {breeds.length > 1 && (
-          <Select value={filterBreed} onValueChange={setFilterBreed}>
+          <Select value={filterBreed} onValueChange={(value) => {
+            setFilterBreed(value)
+            updateQuery({ breed: value === "all" ? null : value })
+          }}>
             <SelectTrigger className="w-32">
               <SelectValue />
             </SelectTrigger>
@@ -188,14 +218,14 @@ export function CattleTable({ cattle }: CattleTableProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filtered.length === 0 ? (
+            {cattle.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
-                  {cattle.length === 0 ? "No cattle yet." : "No cattle match your search."}
+                  {total === 0 ? "No cattle match your filters." : "No cattle match your search."}
                 </TableCell>
               </TableRow>
             ) : (
-              paginated.map((c) => (
+              cattle.map((c) => (
                 <TableRow
                   key={c.tagNumber}
                   className="cursor-pointer hover:bg-primary/15 dark:hover:bg-primary/20"
@@ -238,13 +268,13 @@ export function CattleTable({ cattle }: CattleTableProps) {
         </Table>
       </div>
 
-      <PaginationBar page={currentPage} pageSize={PAGE_SIZE} total={filtered.length} onPage={setPage} label="cattle" />
+      <PaginationBar page={page} pageSize={pageSize} total={total} onPage={goToPage} label="cattle" />
 
       <CattleForm
         open={formOpen}
         onOpenChange={setFormOpen}
         cattle={editCattle}
-        allCattle={cattle}
+        allCattle={allCattle}
         onSuccess={() => startTransition(() => router.refresh())}
       />
 

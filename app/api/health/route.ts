@@ -1,10 +1,20 @@
 import { NextResponse } from "next/server";
-import { getAllHealth, createHealth } from "@/lib/data";
+import { getAllHealth, createHealth, getPaginatedHealth } from "@/lib/data";
 import type { HealthRecord } from "@/types";
 import { healthSchema } from "@/lib/validation";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const searchParams = new URL(request.url).searchParams;
+    if (searchParams.get("page") !== null || searchParams.get("search") !== null) {
+      return NextResponse.json(await getPaginatedHealth({
+        page: Number.parseInt(searchParams.get("page") ?? "1", 10) || 1,
+        pageSize: Number.parseInt(searchParams.get("pageSize") ?? "20", 10) || 20,
+        search: searchParams.get("search") ?? "",
+        sortKey: (searchParams.get("sort") ?? "recordDate") as "recordDate" | "vaccinationType" | "cost",
+        sortDir: searchParams.get("dir") === "asc" ? "asc" : "desc",
+      }));
+    }
     return NextResponse.json(await getAllHealth());
   } catch {
     return NextResponse.json({ error: "Failed to fetch health records" }, { status: 500 });

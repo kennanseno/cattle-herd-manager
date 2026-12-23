@@ -18,8 +18,9 @@ import { HealthForm } from "@/components/health/HealthForm"
 import type { HealthRecord, Cattle } from "@/types"
 import { formatDate, formatPHP } from "@/lib/utils"
 import { PaginationBar } from "@/components/ui/pagination-bar"
+import { useServerTableQuery } from "@/lib/useServerTableQuery"
 
-type SortKey = "recordDate" | "cost"
+type SortKey = "recordDate" | "vaccinationType" | "cost"
 
 function SortIcon({ k, sortKey, dir }: { k: string; sortKey: string; dir: "asc" | "desc" }) {
   if (sortKey !== k) return null
@@ -29,54 +30,41 @@ function SortIcon({ k, sortKey, dir }: { k: string; sortKey: string; dir: "asc" 
 interface HealthTableProps {
   records: HealthRecord[]
   allCattle: Cattle[]
+  page: number
+  pageSize: number
+  total: number
+  initialSearch: string
+  initialSortKey: SortKey
+  initialSortDir: "asc" | "desc"
 }
 
-export function HealthTable({ records, allCattle }: HealthTableProps) {
+export function HealthTable({
+  records,
+  allCattle,
+  page,
+  pageSize,
+  total,
+  initialSearch,
+  initialSortKey,
+  initialSortDir,
+}: HealthTableProps) {
   const router = useRouter()
   const [, startTransition] = useTransition()
-  const [search, setSearch] = useState("")
-  const PAGE_SIZE = 20
-  const [page, setPage] = useState(1)
+  const { search, setSearch, sortKey, sortDir, toggleSort, goToPage } = useServerTableQuery<SortKey>({
+    pathname: "/health",
+    initialSearch,
+    initialSortKey,
+    initialSortDir,
+  })
   const [formOpen, setFormOpen] = useState(false)
   const [editRecord, setEditRecord] = useState<HealthRecord | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<HealthRecord | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const [sortKey, setSortKey] = useState<SortKey>("recordDate")
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc")
-
-  function toggleSort(key: SortKey) {
-    if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"))
-    else { setSortKey(key); setSortDir(key === "recordDate" ? "desc" : "asc") }
-    setPage(1)
-  }
-
-  const filtered = records.filter((r) => {
-    if (!search) return true
-    const q = search.toLowerCase()
-    return (
-      r.vaccinationType.toLowerCase().includes(q) ||
-      r.veterinarian?.toLowerCase().includes(q) ||
-      r.tagNumbers.toLowerCase().includes(q)
-    )
-  })
-
-  const sorted = [...filtered].sort((a, b) => {
-    const dir = sortDir === "asc" ? 1 : -1
-    if (sortKey === "cost") {
-      return (parseFloat(a.cost || "0") - parseFloat(b.cost || "0")) * dir
-    }
-    return a.recordDate < b.recordDate ? dir * -1 : a.recordDate > b.recordDate ? dir : 0
-  })
-
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const currentPage = Math.min(page, pageCount)
-  const paginated = sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
-
-  const totalCost = sorted.reduce((s, r) => s + parseFloat(r.cost || "0"), 0)
+  const totalCost = records.reduce((s, r) => s + parseFloat(r.cost || "0"), 0)
 
   function exportToPDF() {
     const searchLabel = search ? ` · Search: "${search}"` : ""
-    const rows = sorted.map((r) => {
+    const rows = records.map((r) => {
       const tags = r.tagNumbers === "ALL" ? "All Cattle" : r.tagNumbers
       return `
       <tr>
@@ -106,9 +94,9 @@ export function HealthTable({ records, allCattle }: HealthTableProps) {
       @media print { body { padding:20px; } @page { margin:15mm; } }
     </style></head><body>
       <h1>Health Records</h1>
-      <p class="meta">${sorted.length} record${sorted.length !== 1 ? "s" : ""}${searchLabel} &middot; Exported ${new Date().toLocaleDateString("en-AU", { day:"numeric", month:"long", year:"numeric" })}</p>
+      <p class="meta">${records.length} record${records.length !== 1 ? "s" : ""}${searchLabel} &middot; Exported ${new Date().toLocaleDateString("en-AU", { day:"numeric", month:"long", year:"numeric" })}</p>
       <div class="summary">
-        <div class="summary-card"><div class="summary-label">Total Records</div><div class="summary-value" style="color:#111">${sorted.length}</div></div>
+        <div class="summary-card"><div class="summary-label">Total Records</div><div class="summary-value" style="color:#111">${records.length}</div></div>
         <div class="summary-card"><div class="summary-label">Total Cost</div><div class="summary-value">${formatPHP(totalCost)}</div></div>
       </div>
       <table><thead><tr><th>Date</th><th>Type / Treatment</th><th>Cattle</th><th>Veterinarian</th><th>Notes</th><th style="text-align:right">Cost</th></tr></thead>
@@ -161,7 +149,7 @@ export function HealthTable({ records, allCattle }: HealthTableProps) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <Button variant="outline" onClick={exportToPDF} disabled={sorted.length === 0}>
+        <Button variant="outline" onClick={exportToPDF} disabled={records.length === 0}>
           <FileDown className="mr-2 h-4 w-4" /> Export PDF
         </Button>
         <Button onClick={() => { setEditRecord(null); setFormOpen(true) }}>
@@ -187,14 +175,14 @@ export function HealthTable({ records, allCattle }: HealthTableProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filtered.length === 0 ? (
+            {records.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="h-32 text-center text-muted-foreground">
                   {records.length === 0 ? "No health records yet." : "No health records match your search."}
                 </TableCell>
               </TableRow>
             ) : (
-              paginated.map((r) => (
+              records.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell>{formatDate(r.recordDate)}</TableCell>
                   <TableCell>
@@ -225,7 +213,7 @@ export function HealthTable({ records, allCattle }: HealthTableProps) {
         </Table>
       </div>
 
-      <PaginationBar page={currentPage} pageSize={PAGE_SIZE} total={filtered.length} onPage={setPage} label="records" />
+      <PaginationBar page={page} pageSize={pageSize} total={total} onPage={goToPage} label="records" />
 
       <HealthForm
         open={formOpen}

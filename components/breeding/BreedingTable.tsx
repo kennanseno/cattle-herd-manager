@@ -19,6 +19,7 @@ import { BreedingForm } from "@/components/breeding/BreedingForm"
 import type { BreedingRecord, Cattle } from "@/types"
 import { formatDate, daysUntil, calcCalvingDate } from "@/lib/utils"
 import { PaginationBar } from "@/components/ui/pagination-bar"
+import { useServerTableQuery } from "@/lib/useServerTableQuery"
 
 function statusBadge(status: BreedingRecord["status"]) {
   const map = {
@@ -29,71 +30,49 @@ function statusBadge(status: BreedingRecord["status"]) {
   return <Badge variant={map[status]} className="capitalize">{status}</Badge>
 }
 
-type SortKey = "breedDate" | "possibleCalvingDate" | "status" | "daysUntil"
+type SortKey = "breedDate" | "possibleCalvingDate" | "status"
 
 function SortIcon({ k, sortKey, dir }: { k: string; sortKey: string; dir: "asc" | "desc" }) {
   if (sortKey !== k) return null
   return dir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
 }
 
-const STATUS_ORDER: Record<BreedingRecord["status"], number> = { pending: 0, calved: 1, failed: 2 }
-
 interface BreedingTableProps {
   records: BreedingRecord[]
   allCattle: Cattle[]
+  page: number
+  pageSize: number
+  total: number
+  initialSearch: string
+  initialStatus: "all" | BreedingRecord["status"]
+  initialSortKey: SortKey
+  initialSortDir: "asc" | "desc"
 }
 
-export function BreedingTable({ records, allCattle }: BreedingTableProps) {
+export function BreedingTable({
+  records,
+  allCattle,
+  page,
+  pageSize,
+  total,
+  initialSearch,
+  initialStatus,
+  initialSortKey,
+  initialSortDir,
+}: BreedingTableProps) {
   const router = useRouter()
   const [, startTransition] = useTransition()
-  const [search, setSearch] = useState("")
-  const [filterStatus, setFilterStatus] = useState<"all" | BreedingRecord["status"]>("all")
-  const PAGE_SIZE = 20
-  const [page, setPage] = useState(1)
+  const [filterStatus, setFilterStatus] = useState<"all" | BreedingRecord["status"]>(initialStatus)
+  const { search, setSearch, sortKey, sortDir, setFilter, toggleSort, goToPage } = useServerTableQuery<SortKey>({
+    pathname: "/breeding",
+    initialSearch,
+    initialSortKey,
+    initialSortDir,
+  })
   const [formOpen, setFormOpen] = useState(false)
   const [editRecord, setEditRecord] = useState<BreedingRecord | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<BreedingRecord | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const [sortKey, setSortKey] = useState<SortKey>("breedDate")
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc")
-
-  function toggleSort(key: SortKey) {
-    if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"))
-    else { setSortKey(key); setSortDir("asc") }
-    setPage(1)
-  }
-
-  const filtered = records.filter((r) => {
-    if (filterStatus !== "all" && r.status !== filterStatus) return false
-    if (!search) return true
-    const q = search.toLowerCase()
-    return r.calfTagNumber?.toLowerCase().includes(q)
-  })
-
-  const sorted = [...filtered].sort((a, b) => {
-    const dir = sortDir === "asc" ? 1 : -1
-    switch (sortKey) {
-      case "breedDate":
-        return a.breedDate < b.breedDate ? -dir : a.breedDate > b.breedDate ? dir : 0
-      case "possibleCalvingDate": {
-        const aD = a.possibleCalvingDate || ""
-        const bD = b.possibleCalvingDate || ""
-        return aD < bD ? -dir : aD > bD ? dir : 0
-      }
-      case "status":
-        return (STATUS_ORDER[a.status] - STATUS_ORDER[b.status]) * dir
-      case "daysUntil": {
-        const aD = a.possibleCalvingDate ? daysUntil(a.possibleCalvingDate) : Infinity
-        const bD = b.possibleCalvingDate ? daysUntil(b.possibleCalvingDate) : Infinity
-        return (aD - bD) * dir
-      }
-      default: return 0
-    }
-  })
-
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const currentPage = Math.min(page, pageCount)
-  const paginated = sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
 
   function cowLabel(tag: string) {
     const c = allCattle.find((x) => x.tagNumber === tag)
@@ -128,7 +107,11 @@ export function BreedingTable({ records, allCattle }: BreedingTableProps) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <Select value={filterStatus} onValueChange={(v) => setFilterStatus(v as typeof filterStatus)}>
+        <Select value={filterStatus} onValueChange={(v) => {
+          const next = v as typeof filterStatus
+          setFilterStatus(next)
+          setFilter("status", next)
+        }}>
           <SelectTrigger className="w-36">
             <SelectValue placeholder="All statuses" />
           </SelectTrigger>
@@ -157,7 +140,7 @@ export function BreedingTable({ records, allCattle }: BreedingTableProps) {
               <TableHead className="cursor-pointer select-none" onClick={() => toggleSort("possibleCalvingDate")}>
                 <span className="flex items-center gap-1">Expected Calving <SortIcon k="possibleCalvingDate" sortKey={sortKey} dir={sortDir} /></span>
               </TableHead>
-              <TableHead className="cursor-pointer select-none" onClick={() => toggleSort("daysUntil")}>
+              <TableHead>
                 <span className="flex items-center gap-1">Days Until <SortIcon k="daysUntil" sortKey={sortKey} dir={sortDir} /></span>
               </TableHead>
               <TableHead className="cursor-pointer select-none" onClick={() => toggleSort("status")}>
@@ -167,14 +150,14 @@ export function BreedingTable({ records, allCattle }: BreedingTableProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filtered.length === 0 ? (
+            {records.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
                   {records.length === 0 ? "No breeding records yet." : "No breeding records match your search."}
                 </TableCell>
               </TableRow>
             ) : (
-              paginated.map((r) => {
+              records.map((r) => {
                     const isRange = !!r.breedDateTo
                     const daysFrom = r.possibleCalvingDate && r.status === "pending"
                       ? daysUntil(r.possibleCalvingDate)
@@ -233,7 +216,7 @@ export function BreedingTable({ records, allCattle }: BreedingTableProps) {
         </Table>
       </div>
 
-      <PaginationBar page={currentPage} pageSize={PAGE_SIZE} total={filtered.length} onPage={setPage} label="records" />
+      <PaginationBar page={page} pageSize={pageSize} total={total} onPage={goToPage} label="records" />
 
       <BreedingForm
         open={formOpen}

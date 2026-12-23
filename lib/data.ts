@@ -7,6 +7,7 @@ import type {
   FarmSettings,
   FinanceRecord,
   HealthRecord,
+  PaginatedResult,
   PdfExportRecord,
 } from "@/types";
 import { v4 as uuidv4 } from "uuid";
@@ -181,6 +182,75 @@ export async function getAllCattle(): Promise<Cattle[]> {
   return (data ?? []).map((row) => fromCattle(row));
 }
 
+export interface CattleQuery {
+  page: number;
+  pageSize: number;
+  search: string;
+  status: Cattle["status"] | "all";
+  sex: Cattle["sex"] | "all";
+  breed: string;
+  sortKey: "tagNumber" | "dateOfBirth" | "sex" | "breed" | "status";
+  sortDir: "asc" | "desc";
+}
+
+export async function getPaginatedCattle(query: CattleQuery): Promise<PaginatedResult<Cattle> & { breeds: string[] }> {
+  const { supabase, farm } = await getFarmContext();
+  const page = Math.max(1, query.page);
+  const pageSize = Math.min(100, Math.max(1, query.pageSize));
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+
+  let request = supabase
+    .from("cattle")
+    .select("*", { count: "exact" })
+    .eq("farm_id", farm.id)
+    .is("deleted_at", null);
+
+  if (query.status !== "all") request = request.eq("status", query.status);
+  if (query.sex !== "all") request = request.eq("sex", query.sex);
+  if (query.breed !== "all") request = request.eq("breed", query.breed);
+
+  if (query.search) {
+    const search = query.search.trim().replace(/[,]/g, " ").replace(/[()%]/g, "\\$&");
+    request = request.or([
+      `tag_number.ilike.%${search}%`,
+      `nickname.ilike.%${search}%`,
+      `breed.ilike.%${search}%`,
+      `sire_tag_number.ilike.%${search}%`,
+      `dam_tag_number.ilike.%${search}%`,
+    ].join(","));
+  }
+
+  const columnBySortKey = {
+    tagNumber: "tag_number",
+    dateOfBirth: "date_of_birth",
+    sex: "sex",
+    breed: "breed",
+    status: "status",
+  };
+
+  const { data, count, error } = await request
+    .order(columnBySortKey[query.sortKey], { ascending: query.sortDir === "asc" })
+    .range(from, to);
+
+  if (error) throw new Error(`Could not load paginated cattle: ${error.message}`);
+
+  const { data: breedRows, error: breedError } = await supabase
+    .from("cattle")
+    .select("breed")
+    .eq("farm_id", farm.id)
+    .is("deleted_at", null);
+  if (breedError) throw new Error(`Could not load cattle breeds: ${breedError.message}`);
+
+  return {
+    items: (data ?? []).map((row) => fromCattle(row)),
+    page,
+    pageSize,
+    total: count ?? 0,
+    breeds: Array.from(new Set((breedRows ?? []).map((row) => text(row.breed)).filter(Boolean))).sort(),
+  };
+}
+
 export async function getActiveCattle(): Promise<Cattle[]> {
   return (await getAllCattle()).filter((cattle) => cattle.status === "active");
 }
@@ -240,6 +310,40 @@ export async function restoreCattle(tagNumber: string): Promise<boolean> {
 }
 
 // ─── BREEDING ──────────────────────────────────────────────────────────────
+
+export interface BreedingQuery {
+  page: number;
+  pageSize: number;
+  search: string;
+  status: BreedingRecord["status"] | "all";
+  sortKey: "breedDate" | "possibleCalvingDate" | "status";
+  sortDir: "asc" | "desc";
+}
+
+export async function getPaginatedBreeding(query: BreedingQuery): Promise<PaginatedResult<BreedingRecord>> {
+  const { supabase, farm } = await getFarmContext();
+  const page = Math.max(1, query.page);
+  const pageSize = Math.min(100, Math.max(1, query.pageSize));
+  let request = supabase.from("breeding").select("*", { count: "exact" })
+    .eq("farm_id", farm.id).is("deleted_at", null);
+  if (query.status !== "all") request = request.eq("status", query.status);
+  if (query.search) {
+    const search = query.search.trim().replace(/[,]/g, " ");
+    request = request.or([
+      `cow_tag_number.ilike.%${search}%`,
+      `sire_tag_number.ilike.%${search}%`,
+      `calf_tag_number.ilike.%${search}%`,
+      `notes.ilike.%${search}%`,
+    ].join(","));
+  }
+  const sortColumn = query.sortKey === "breedDate" ? "breed_date"
+    : query.sortKey === "possibleCalvingDate" ? "possible_calving_date" : "status";
+  const { data, count, error } = await request
+    .order(sortColumn, { ascending: query.sortDir === "asc" })
+    .range((page - 1) * pageSize, page * pageSize - 1);
+  if (error) throw new Error(`Could not load paginated breeding records: ${error.message}`);
+  return { items: (data ?? []).map((row) => fromBreeding(row)), page, pageSize, total: count ?? 0 };
+}
 
 export async function getAllBreeding(): Promise<BreedingRecord[]> {
   const { supabase, farm } = await getFarmContext();
@@ -328,6 +432,38 @@ export async function autoCreateBreedingForCalf(calf: Cattle): Promise<void> {
 
 // ─── HEALTH ────────────────────────────────────────────────────────────────
 
+export interface HealthQuery {
+  page: number;
+  pageSize: number;
+  search: string;
+  sortKey: "recordDate" | "vaccinationType" | "cost";
+  sortDir: "asc" | "desc";
+}
+
+export async function getPaginatedHealth(query: HealthQuery): Promise<PaginatedResult<HealthRecord>> {
+  const { supabase, farm } = await getFarmContext();
+  const page = Math.max(1, query.page);
+  const pageSize = Math.min(100, Math.max(1, query.pageSize));
+  let request = supabase.from("health").select("*", { count: "exact" })
+    .eq("farm_id", farm.id).is("deleted_at", null);
+  if (query.search) {
+    const search = query.search.trim().replace(/[,]/g, " ");
+    request = request.or([
+      `vaccination_type.ilike.%${search}%`,
+      `tag_numbers.ilike.%${search}%`,
+      `veterinarian.ilike.%${search}%`,
+      `notes.ilike.%${search}%`,
+    ].join(","));
+  }
+  const sortColumn = query.sortKey === "recordDate" ? "record_date"
+    : query.sortKey === "vaccinationType" ? "vaccination_type" : "cost";
+  const { data, count, error } = await request
+    .order(sortColumn, { ascending: query.sortDir === "asc" })
+    .range((page - 1) * pageSize, page * pageSize - 1);
+  if (error) throw new Error(`Could not load paginated health records: ${error.message}`);
+  return { items: (data ?? []).map((row) => fromHealth(row)), page, pageSize, total: count ?? 0 };
+}
+
 export async function getAllHealth(): Promise<HealthRecord[]> {
   const { supabase, farm } = await getFarmContext();
   const { data, error } = await supabase.from("health").select("*")
@@ -379,6 +515,45 @@ export async function deleteHealth(id: string): Promise<boolean> {
 }
 
 // ─── FINANCES ──────────────────────────────────────────────────────────────
+
+export interface FinanceQuery {
+  page: number;
+  pageSize: number;
+  search: string;
+  year: string;
+  category: string;
+  sortKey: "date" | "type" | "category" | "amount";
+  sortDir: "asc" | "desc";
+}
+
+export async function getPaginatedFinances(query: FinanceQuery): Promise<PaginatedResult<FinanceRecord>> {
+  const { supabase, farm } = await getFarmContext();
+  const page = Math.max(1, query.page);
+  const pageSize = Math.min(100, Math.max(1, query.pageSize));
+  let request = supabase.from("finances").select("*", { count: "exact" })
+    .eq("farm_id", farm.id).is("deleted_at", null);
+  if (query.year !== "all") {
+    request = request.gte("date", `${query.year}-01-01`).lte("date", `${query.year}-12-31`);
+  }
+  if (query.category !== "all") request = request.eq("category", query.category);
+  if (query.search) {
+    const search = query.search.trim().replace(/[,]/g, " ");
+    request = request.or([
+      `category.ilike.%${search}%`,
+      `description.ilike.%${search}%`,
+      `notes.ilike.%${search}%`,
+      `related_tag_number.ilike.%${search}%`,
+    ].join(","));
+  }
+  const sortColumn = query.sortKey === "date" ? "date"
+    : query.sortKey === "type" ? "type"
+      : query.sortKey === "category" ? "category" : "amount";
+  const { data, count, error } = await request
+    .order(sortColumn, { ascending: query.sortDir === "asc" })
+    .range((page - 1) * pageSize, page * pageSize - 1);
+  if (error) throw new Error(`Could not load paginated finance records: ${error.message}`);
+  return { items: (data ?? []).map((row) => fromFinance(row)), page, pageSize, total: count ?? 0 };
+}
 
 export async function getAllFinances(): Promise<FinanceRecord[]> {
   const { supabase, farm } = await getFarmContext();

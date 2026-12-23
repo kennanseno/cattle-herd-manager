@@ -1,11 +1,29 @@
 import { NextResponse } from "next/server";
-import { getAllCattle, createCattle } from "@/lib/data";
+import { getAllCattle, createCattle, getPaginatedCattle } from "@/lib/data";
 import type { Cattle } from "@/types";
 import { cattleSchema } from "@/lib/validation";
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
+    const paginated = searchParams.get("page") !== null ||
+      searchParams.get("search") !== null ||
+      searchParams.get("status") !== null;
+
+    if (paginated) {
+      const result = await getPaginatedCattle({
+        page: Number.parseInt(searchParams.get("page") ?? "1", 10) || 1,
+        pageSize: Number.parseInt(searchParams.get("pageSize") ?? "20", 10) || 20,
+        search: searchParams.get("search") ?? "",
+        status: (searchParams.get("status") ?? "all") as Cattle["status"] | "all",
+        sex: (searchParams.get("sex") ?? "all") as Cattle["sex"] | "all",
+        breed: searchParams.get("breed") ?? "all",
+        sortKey: (searchParams.get("sort") ?? "tagNumber") as "tagNumber" | "dateOfBirth" | "sex" | "breed" | "status",
+        sortDir: (searchParams.get("dir") ?? "asc") === "desc" ? "desc" : "asc",
+      });
+      return NextResponse.json(result);
+    }
+
     const includeArchived = searchParams.get("includeArchived") === "true";
     const all = await getAllCattle();
     const cattle = includeArchived ? all : all.filter((c) => c.status !== "archived");

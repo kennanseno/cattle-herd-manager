@@ -1,3 +1,13 @@
+export interface PaginationMeta {
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export interface PaginatedResult<T> extends PaginationMeta {
+  items: T[];
+}
+
 export type CattleStatus = 'active' | 'sold' | 'deceased' | 'archived';
 export type CattleSex = 'male' | 'female';
 
