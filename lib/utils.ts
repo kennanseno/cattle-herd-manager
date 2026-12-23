@@ -1,15 +1,20 @@
 import { addDays, subDays, format, parseISO, differenceInYears, differenceInMonths, differenceInDays } from 'date-fns';
+import { parseStrictISODate } from '@/lib/dates';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
 export const GESTATION_DAYS = 283;
 
 export function calcCalvingDate(breedDate: string): string {
-  return format(addDays(parseISO(breedDate), GESTATION_DAYS), 'yyyy-MM-dd');
+  const parsed = parseStrictISODate(breedDate);
+  if (!parsed) throw new Error("Expected a valid breed date.");
+  return format(addDays(parsed, GESTATION_DAYS), 'yyyy-MM-dd');
 }
 
 export function calcBreedDate(dob: string): string {
-  return format(subDays(parseISO(dob), GESTATION_DAYS), 'yyyy-MM-dd');
+  const parsed = parseStrictISODate(dob);
+  if (!parsed) throw new Error("Expected a valid date of birth.");
+  return format(subDays(parsed, GESTATION_DAYS), 'yyyy-MM-dd');
 }
 
 export function formatPHP(amount: number | string): string {
@@ -48,11 +53,9 @@ export function isCalf(dob: string): boolean {
 
 export function formatDate(dateStr: string): string {
   if (!dateStr) return '—';
-  try {
-    return format(parseISO(dateStr), 'MMMM dd, yyyy');
-  } catch {
-    return dateStr;
-  }
+  const parsed = parseStrictISODate(dateStr);
+  if (!parsed) return dateStr;
+  return format(parsed, 'MMMM dd, yyyy');
 }
 
 export function formatDateRange(startDate: string, endDate?: string): string {
@@ -69,7 +72,9 @@ export function formatDateRange(startDate: string, endDate?: string): string {
 }
 
 export function daysUntil(dateStr: string): number {
-  return differenceInDays(parseISO(dateStr), new Date());
+  const parsed = parseStrictISODate(dateStr);
+  if (!parsed) return 0;
+  return differenceInDays(parsed, new Date());
 }
 
 export function todayISO(): string {

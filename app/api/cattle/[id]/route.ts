@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCattleByTag, updateCattle, softDeleteCattle, restoreCattle } from "@/lib/data";
 import type { Cattle } from "@/types";
 import { cattleUpdateSchema } from "@/lib/validation";
+import { revalidateFarmRecords } from "@/lib/revalidate";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -35,6 +36,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     const updated = await updateCattle(id, parsed.data as Partial<Cattle>);
     if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    revalidateFarmRecords(`/cattle/${encodeURIComponent(updated.tagNumber)}`);
     return NextResponse.json(updated);
   } catch {
     return NextResponse.json({ error: "Failed to update cattle" }, { status: 500 });
@@ -46,6 +48,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const { id } = await params;
     const success = await restoreCattle(id);
     if (!success) return NextResponse.json({ error: "Not found or already active" }, { status: 404 });
+    revalidateFarmRecords(`/cattle/${encodeURIComponent(id)}`);
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ error: "Failed to restore cattle" }, { status: 500 });
@@ -57,6 +60,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     const { id } = await params;
     const success = await softDeleteCattle(id);
     if (!success) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    revalidateFarmRecords(`/cattle/${encodeURIComponent(id)}`);
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ error: "Failed to delete cattle" }, { status: 500 });

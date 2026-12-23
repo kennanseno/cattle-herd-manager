@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAllCattle, createCattle, getPaginatedCattle } from "@/lib/data";
 import type { Cattle } from "@/types";
 import { cattleSchema } from "@/lib/validation";
+import { revalidateFarmRecords } from "@/lib/revalidate";
 
 export async function GET(request: Request) {
   try {
@@ -56,6 +57,7 @@ export async function POST(request: Request) {
     }
 
     const cattle = await createCattle(cattleBody);
+    revalidateFarmRecords(`/cattle/${encodeURIComponent(cattle.tagNumber)}`);
     return NextResponse.json(cattle, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";

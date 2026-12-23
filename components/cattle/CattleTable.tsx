@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState, useTransition } from "react"
+import { useCallback, useEffect, useOptimistic, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import {
@@ -76,6 +76,10 @@ export function CattleTable({
 }: CattleTableProps) {
   const router = useRouter()
   const [, startTransition] = useTransition()
+  const [optimisticCattle, removeCattleOptimistically] = useOptimistic(
+    cattle,
+    (rows, tagNumber: string) => rows.filter((row) => row.tagNumber !== tagNumber),
+  )
   const [search, setSearch] = useState(initialSearch)
   const [filterSex, setFilterSex] = useState(initialSex)
   const [filterStatus, setFilterStatus] = useState(initialStatus)
@@ -119,18 +123,24 @@ export function CattleTable({
 
   async function handleDelete() {
     if (!deleteTarget) return
+    const tagNumber = deleteTarget.tagNumber
     setDeleting(true)
-    try {
-      const res = await fetch(`/api/cattle/${encodeURIComponent(deleteTarget.tagNumber)}`, { method: "DELETE" })
-      if (!res.ok) throw new Error("Failed to archive")
-      toast.success(`${deleteTarget.tagNumber} archived`)
-      startTransition(() => router.refresh())
-    } catch {
-      toast.error("Failed to archive cattle")
-    } finally {
-      setDeleting(false)
-      setDeleteTarget(null)
-    }
+    setDeleteTarget(null)
+
+    startTransition(async () => {
+      removeCattleOptimistically(tagNumber)
+      try {
+        const res = await fetch(`/api/cattle/${encodeURIComponent(tagNumber)}`, { method: "DELETE" })
+        if (!res.ok) throw new Error("Failed to archive")
+        toast.success(`${tagNumber} archived`)
+        router.refresh()
+      } catch {
+        toast.error("Failed to archive cattle")
+        router.refresh()
+      } finally {
+        setDeleting(false)
+      }
+    })
   }
 
   return (
@@ -218,14 +228,14 @@ export function CattleTable({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {cattle.length === 0 ? (
+            {optimisticCattle.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
                   {total === 0 ? "No cattle match your filters." : "No cattle match your search."}
                 </TableCell>
               </TableRow>
             ) : (
-              cattle.map((c) => (
+              optimisticCattle.map((c) => (
                 <TableRow
                   key={c.tagNumber}
                   className="cursor-pointer hover:bg-primary/15 dark:hover:bg-primary/20"

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getHealthById, updateHealth, deleteHealth, restoreHealth } from "@/lib/data";
 import type { HealthRecord } from "@/types";
 import { healthUpdateSchema } from "@/lib/validation";
+import { revalidateFarmRecords } from "@/lib/revalidate";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -29,6 +30,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }
     const updated = await updateHealth(id, parsed.data as Partial<HealthRecord>);
     if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    revalidateFarmRecords();
     return NextResponse.json(updated);
   } catch {
     return NextResponse.json({ error: "Failed to update record" }, { status: 500 });
@@ -40,6 +42,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const { id } = await params;
     const success = await restoreHealth(id);
     if (!success) return NextResponse.json({ error: "Not found or already active" }, { status: 404 });
+    revalidateFarmRecords();
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ error: "Failed to restore record" }, { status: 500 });
@@ -51,6 +54,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     const { id } = await params;
     const success = await deleteHealth(id);
     if (!success) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    revalidateFarmRecords();
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ error: "Failed to delete record" }, { status: 500 });

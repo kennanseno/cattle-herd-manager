@@ -26,14 +26,15 @@ import {
   Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList,
 } from "@/components/ui/command"
 import { cn, todayISO } from "@/lib/utils"
+import { isStrictISODate } from "@/lib/dates"
 import type { FinanceRecord, Cattle } from "@/types"
 
 const CATEGORIES_INCOME = ["Cattle Sale", "Milk Sale", "Stud Fee", "Government Subsidy", "Other Income"]
 const CATEGORIES_EXPENSE = ["Feed", "Veterinary", "Medicine", "Labor", "Equipment", "Utilities", "Transport", "Breeding", "Other Expense"]
 
 const schema = z.object({
-  date: z.string().min(1, "Date is required"),
-  dateTo: z.string().optional().default(""),
+  date: z.string().refine(isStrictISODate, "Enter a valid date"),
+  dateTo: z.string().optional().default("").refine((value) => !value || isStrictISODate(value), "Enter a valid end date"),
   type: z.enum(["income", "expense"]),
   category: z.string().min(1, "Category is required"),
   amount: z.string().min(1, "Amount is required"),

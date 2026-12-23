@@ -17,11 +17,12 @@ import {
 import { Checkbox } from "@/components/ui/checkbox"
 import type { Cattle, HealthRecord } from "@/types"
 import { todayISO } from "@/lib/utils"
+import { isStrictISODate } from "@/lib/dates"
 
 const HEALTH_TYPES = ["Vaccination", "Deworming", "Vitamin Supplement", "Checkup", "Treatment", "Surgery", "Other"]
 
 const schema = z.object({
-  recordDate: z.string().min(1, "Date is required"),
+  recordDate: z.string().refine(isStrictISODate, "Enter a valid date"),
   veterinarian: z.string().default(""),
   cost: z.string().default(""),
   notes: z.string().default(""),

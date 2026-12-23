@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
 import { getAllFinances, createFinance, getPaginatedFinances } from "@/lib/data";
 import { z } from "zod";
+import { revalidateFarmRecords } from "@/lib/revalidate";
+import { isStrictISODate } from "@/lib/dates";
 
 const financeSchema = z.object({
-  date: z.iso.date("Enter a valid transaction date."),
-  dateTo: z.union([z.iso.date(), z.literal("")]).optional(),
+  date: z.string().refine(isStrictISODate, "Enter a valid transaction date."),
+  dateTo: z.union([
+    z.string().refine(isStrictISODate, "Enter a valid transaction date."),
+    z.literal(""),
+  ]).optional(),
   type: z.enum(["income", "expense"]),
   category: z.string().trim().min(1, "Choose a transaction category."),
   amount: z.coerce.number().finite("Enter a valid amount.").positive("Amount must be greater than zero."),
@@ -63,6 +68,7 @@ export async function POST(request: Request) {
       dateTo: parsed.data.dateTo || undefined,
       amount: String(parsed.data.amount),
     });
+    revalidateFarmRecords();
     return NextResponse.json(record, { status: 201 });
   } catch (error) {
     console.error("POST /api/finances failed:", error);

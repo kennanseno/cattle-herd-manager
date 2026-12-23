@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAllBreeding, createBreeding, getPaginatedBreeding } from "@/lib/data";
 import type { BreedingRecord } from "@/types";
 import { breedingSchema } from "@/lib/validation";
+import { revalidateFarmRecords } from "@/lib/revalidate";
 
 export async function GET(request: Request) {
   try {
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the breeding details and try again." }, { status: 400 });
     }
     const record = await createBreeding(parsed.data as Omit<BreedingRecord, "id" | "possibleCalvingDate" | "createdAt" | "updatedAt">);
+    revalidateFarmRecords();
     return NextResponse.json(record, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Failed to create breeding record" }, { status: 500 });

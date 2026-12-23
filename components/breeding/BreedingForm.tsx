@@ -20,16 +20,17 @@ import {
 } from "@/components/ui/select"
 import type { Cattle, BreedingRecord } from "@/types"
 import { calcCalvingDate, calcBreedDate, formatDate, todayISO } from "@/lib/utils"
+import { isStrictISODate } from "@/lib/dates"
 
 const schema = z.object({
   cowTagNumber: z.string().min(1, "Cow is required"),
   sireTagNumber: z.string().optional().default(""),
-  breedDate: z.string().min(1, "Start date is required"),
-  breedDateTo: z.string().optional().default(""),
+  breedDate: z.string().refine(isStrictISODate, "Start date is required"),
+  breedDateTo: z.string().optional().default("").refine((value) => !value || isStrictISODate(value), "Enter a valid end date"),
   status: z.enum(["pending", "calved", "failed"]).default("pending"),
   calfTagNumber: z.string().optional().default(""),
   notes: z.string().optional().default(""),
-    actualCalvingDate: z.string().optional().default(""),
+    actualCalvingDate: z.string().optional().default("").refine((value) => !value || isStrictISODate(value), "Enter a valid calving date"),
   }).superRefine((data, ctx) => {
   if (data.breedDateTo && data.breedDate && data.breedDateTo < data.breedDate) {
     ctx.addIssue({

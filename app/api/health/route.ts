@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAllHealth, createHealth, getPaginatedHealth } from "@/lib/data";
 import type { HealthRecord } from "@/types";
 import { healthSchema } from "@/lib/validation";
+import { revalidateFarmRecords } from "@/lib/revalidate";
 
 export async function GET(request: Request) {
   try {
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
     }
     const parsedBody = parsed.data as Omit<HealthRecord, "id" | "createdAt" | "updatedAt">;
     const record = await createHealth(parsedBody);
+    revalidateFarmRecords();
     return NextResponse.json(record, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Failed to create health record" }, { status: 500 });

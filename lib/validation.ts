@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { isStrictISODate } from "@/lib/dates";
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u, "Enter a valid date.");
+const isoDate = z.string().refine(isStrictISODate, "Enter a valid date.");
 
 const cattleBaseSchema = z.object({
   tagNumber: z.string().trim().min(1, "Tag number is required."),

@@ -22,11 +22,12 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { Cattle } from "@/types"
 import { formatDate, todayISO } from "@/lib/utils"
+import { isStrictISODate } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 
 const schema = z.object({
   tagNumber: z.string().min(1, "Tag number is required"),
-  dateOfBirth: z.string().min(1, "Date of birth is required"),
+  dateOfBirth: z.string().refine(isStrictISODate, "Enter a valid date of birth"),
   sex: z.enum(["male", "female"]),
   breed: z.string().min(1, "Breed is required"),
   sireTagNumber: z.string().optional().default(""),
@@ -35,7 +36,7 @@ const schema = z.object({
   birthWeight: z.string().optional().default(""),
   weaningWeight: z.string().optional().default(""),
   status: z.enum(["active", "sold", "deceased", "archived"]).default("active"),
-  saleDate: z.string().optional().default(""),
+  saleDate: z.string().optional().default("").refine((value) => !value || isStrictISODate(value), "Enter a valid sale date"),
   buyerName: z.string().optional().default(""),
   salePrice: z.string().optional().default(""),
   notes: z.string().optional().default(""),
