@@ -13,6 +13,9 @@ export interface Cattle {
   weaningWeight: string;
   notes?: string; // ad-hoc free-text notes
   status: CattleStatus;
+  saleDate?: string;
+  buyerName?: string;
+  salePrice?: string;
   createdAt: string;
   updatedAt: string;
 }

@@ -45,6 +45,9 @@ function fromCattle(row: DbRow): Cattle {
     weaningWeight: text(row.weaning_weight),
     notes: text(row.notes),
     status: text(row.status) as Cattle["status"],
+    saleDate: text(row.sale_date),
+    buyerName: text(row.buyer_name),
+    salePrice: text(row.sale_price),
     createdAt: text(row.created_at),
     updatedAt: text(row.updated_at),
   };
@@ -63,6 +66,9 @@ function toCattle(row: Partial<Cattle>) {
     ...(row.weaningWeight !== undefined && { weaning_weight: nullableNumber(row.weaningWeight) }),
     ...(row.notes !== undefined && { notes: row.notes }),
     ...(row.status !== undefined && { status: row.status }),
+    ...(row.saleDate !== undefined && { sale_date: row.saleDate || null }),
+    ...(row.buyerName !== undefined && { buyer_name: row.buyerName }),
+    ...(row.salePrice !== undefined && { sale_price: nullableNumber(row.salePrice) }),
   };
 }
 
@@ -200,6 +206,9 @@ export async function createCattle(data: Omit<Cattle, "createdAt" | "updatedAt">
       birthWeight: data.birthWeight,
       weaningWeight: data.weaningWeight,
       status: data.status,
+      saleDate: data.saleDate,
+      buyerName: data.buyerName,
+      salePrice: data.salePrice,
       notes: data.notes,
     },
   }).single();

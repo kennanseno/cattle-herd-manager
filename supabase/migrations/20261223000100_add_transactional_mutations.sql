@@ -23,7 +23,8 @@ begin
 
   insert into public.cattle (
     farm_id, tag_number, nickname, date_of_birth, sire_tag_number,
-    dam_tag_number, sex, breed, birth_weight, weaning_weight, notes, status
+    dam_tag_number, sex, breed, birth_weight, weaning_weight, notes, status,
+    sale_date, buyer_name, sale_price
   ) values (
     current_farm_id,
     payload ->> 'tagNumber',
@@ -36,7 +37,10 @@ begin
     nullif(payload ->> 'birthWeight', '')::numeric,
     nullif(payload ->> 'weaningWeight', '')::numeric,
     coalesce(payload ->> 'notes', ''),
-    coalesce(payload ->> 'status', 'active')
+    coalesce(payload ->> 'status', 'active'),
+    nullif(payload ->> 'saleDate', '')::date,
+    coalesce(payload ->> 'buyerName', ''),
+    nullif(payload ->> 'salePrice', '')::numeric
   )
   returning * into created_cattle;
 

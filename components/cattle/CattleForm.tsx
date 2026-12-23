@@ -35,7 +35,18 @@ const schema = z.object({
   birthWeight: z.string().optional().default(""),
   weaningWeight: z.string().optional().default(""),
   status: z.enum(["active", "sold", "deceased", "archived"]).default("active"),
+  saleDate: z.string().optional().default(""),
+  buyerName: z.string().optional().default(""),
+  salePrice: z.string().optional().default(""),
   notes: z.string().optional().default(""),
+}).superRefine((data, ctx) => {
+  if (data.status === "sold") {
+    if (!data.saleDate) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Sale date is required", path: ["saleDate"] })
+    if (!data.buyerName.trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Buyer name is required", path: ["buyerName"] })
+  }
+  if (data.salePrice && (!Number.isFinite(Number(data.salePrice)) || Number(data.salePrice) < 0)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Sale price must be zero or greater", path: ["salePrice"] })
+  }
 })
 
 type FormValues = z.infer<typeof schema>
@@ -155,6 +166,9 @@ export function CattleForm({ open, onOpenChange, cattle, allCattle, onSuccess }:
         birthWeight: cattle?.birthWeight || "",
         weaningWeight: cattle?.weaningWeight || "",
         status: cattle?.status || "active",
+        saleDate: cattle?.saleDate || "",
+        buyerName: cattle?.buyerName || "",
+        salePrice: cattle?.salePrice || "",
       })
       setSireTag(cattle?.sireTagNumber || "")
       setDamTag(cattle?.damTagNumber || "")
@@ -174,6 +188,9 @@ export function CattleForm({ open, onOpenChange, cattle, allCattle, onSuccess }:
       birthWeight: cattle?.birthWeight || "",
       weaningWeight: cattle?.weaningWeight || "",
       status: cattle?.status || "active",
+      saleDate: cattle?.saleDate || "",
+      buyerName: cattle?.buyerName || "",
+      salePrice: cattle?.salePrice || "",
     },
   })
 
@@ -184,6 +201,9 @@ export function CattleForm({ open, onOpenChange, cattle, allCattle, onSuccess }:
         ...values,
         sireTagNumber: sireTag,
         damTagNumber: damTag,
+        saleDate: values.status === "sold" ? values.saleDate : "",
+        buyerName: values.status === "sold" ? values.buyerName.trim() : "",
+        salePrice: values.status === "sold" ? values.salePrice : "",
       }
 
       const url = isEditing ? `/api/cattle/${encodeURIComponent(cattle.tagNumber)}` : "/api/cattle"
@@ -313,6 +333,26 @@ export function CattleForm({ open, onOpenChange, cattle, allCattle, onSuccess }:
               </Select>
             </div>
           </div>
+
+          {watch("status") === "sold" && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="space-y-2">
+                <Label htmlFor="saleDate">Sale Date *</Label>
+                <Input id="saleDate" type="date" {...register("saleDate")} />
+                {errors.saleDate && <p className="text-xs text-destructive">{errors.saleDate.message}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="buyerName">Buyer *</Label>
+                <Input id="buyerName" {...register("buyerName")} placeholder="Buyer name" />
+                {errors.buyerName && <p className="text-xs text-destructive">{errors.buyerName.message}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="salePrice">Sale Price</Label>
+                <Input id="salePrice" type="number" min="0" step="0.01" {...register("salePrice")} placeholder="0.00" />
+                {errors.salePrice && <p className="text-xs text-destructive">{errors.salePrice.message}</p>}
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">

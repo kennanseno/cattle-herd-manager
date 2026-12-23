@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation"
 import Link from "next/link"
 import { getAllCattle } from "@/lib/data"
-import { formatDate, getAgeInMonths, isCalf, formatAgeWithMonths } from "@/lib/utils"
+import { formatDate, getAgeInMonths, isCalf, formatAgeWithMonths, formatPHP } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -98,6 +98,11 @@ export default async function CattleDetailPage({ params }: { params: Promise<{ i
               ["Breed", cattle.breed],
               ["Birth Weight", cattle.birthWeight ? `${cattle.birthWeight} kg` : "—"],
               ["Weaning Weight", cattle.weaningWeight ? `${cattle.weaningWeight} kg` : "—"],
+              ...(cattle.status === "sold" ? [
+                ["Sale Date", cattle.saleDate ? formatDate(cattle.saleDate) : "—"],
+                ["Buyer", cattle.buyerName || "—"],
+                ["Sale Price", cattle.salePrice ? formatPHP(cattle.salePrice) : "—"],
+              ] : [])
             ].map(([label, value]) => (
               <div key={label} className="flex justify-between">
                 <span className="text-muted-foreground">{label}</span>

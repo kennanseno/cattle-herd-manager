@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u, "Enter a valid date.");
 
-export const cattleSchema = z.object({
+const cattleBaseSchema = z.object({
   tagNumber: z.string().trim().min(1, "Tag number is required."),
   nickname: z.string().optional().default(""),
   dateOfBirth: isoDate,
@@ -13,10 +13,31 @@ export const cattleSchema = z.object({
   birthWeight: z.union([z.string(), z.number()]).optional().default(""),
   weaningWeight: z.union([z.string(), z.number()]).optional().default(""),
   status: z.enum(["active", "sold", "deceased", "archived"]),
+  saleDate: z.union([isoDate, z.literal("")]).optional().default(""),
+  buyerName: z.string().trim().optional().default(""),
+  salePrice: z.union([z.string(), z.number()]).optional().default(""),
   notes: z.string().optional().default(""),
 });
 
-export const cattleUpdateSchema = cattleSchema.partial().strict();
+export const cattleSchema = cattleBaseSchema.superRefine((record, ctx) => {
+  if (record.status === "sold") {
+    if (!record.saleDate) ctx.addIssue({ code: "custom", message: "Sale date is required for sold cattle.", path: ["saleDate"] });
+    if (!record.buyerName) ctx.addIssue({ code: "custom", message: "Buyer name is required for sold cattle.", path: ["buyerName"] });
+  }
+  if (record.salePrice !== "" && (!Number.isFinite(Number(record.salePrice)) || Number(record.salePrice) < 0)) {
+    ctx.addIssue({ code: "custom", message: "Sale price must be zero or greater.", path: ["salePrice"] });
+  }
+});
+
+export const cattleUpdateSchema = cattleBaseSchema.partial().strict().superRefine((record, ctx) => {
+  if (record.status === "sold") {
+    if (!record.saleDate) ctx.addIssue({ code: "custom", message: "Sale date is required for sold cattle.", path: ["saleDate"] });
+    if (!record.buyerName) ctx.addIssue({ code: "custom", message: "Buyer name is required for sold cattle.", path: ["buyerName"] });
+  }
+  if (record.salePrice !== undefined && record.salePrice !== "" && (!Number.isFinite(Number(record.salePrice)) || Number(record.salePrice) < 0)) {
+    ctx.addIssue({ code: "custom", message: "Sale price must be zero or greater.", path: ["salePrice"] });
+  }
+});
 
 const breedingBaseSchema = z.object({
   cowTagNumber: z.string().trim().min(1, "Cow is required."),
