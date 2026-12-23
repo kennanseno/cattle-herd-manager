@@ -87,7 +87,7 @@ export function BreedingForm({ open, onOpenChange, record, allCattle, onSuccess 
         notes: record?.notes || "",
       })
     }
-  }, [open, record])
+  }, [open, record, reset])
 
   const breedDate = watch("breedDate")
   const breedDateTo = watch("breedDateTo")

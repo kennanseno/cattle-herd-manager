@@ -4,10 +4,10 @@ import type { NextRequest } from "next/server";
 import { getSupabasePublicConfig } from "@/lib/supabase/env";
 import {
   createSessionMetadata,
-  parseSessionMetadata,
+  parseSignedSessionMetadata,
+  serializeSignedSessionMetadata,
   SESSION_METADATA_COOKIE,
   SESSION_METADATA_MAX_AGE_SECONDS,
-  serializeSessionMetadata,
 } from "@/lib/session-expiry";
 
 const publicPaths = new Set([
@@ -83,7 +83,7 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const sessionMetadata = parseSessionMetadata(
+  const sessionMetadata = await parseSignedSessionMetadata(
     request.cookies.get(SESSION_METADATA_COOKIE)?.value,
   );
   if (sessionMetadata && sessionMetadata.expiresAt <= Date.now()) {
@@ -129,17 +129,20 @@ export async function proxy(request: NextRequest) {
   }
 
   if (!sessionMetadata) {
-    response.cookies.set(
-      SESSION_METADATA_COOKIE,
-      serializeSessionMetadata(createSessionMetadata()),
-      {
-        httpOnly: false,
-        maxAge: SESSION_METADATA_MAX_AGE_SECONDS,
-        path: "/",
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-      },
-    );
+    const signedMetadata = await serializeSignedSessionMetadata(createSessionMetadata());
+    if (signedMetadata) {
+      response.cookies.set(
+        SESSION_METADATA_COOKIE,
+        signedMetadata,
+        {
+          httpOnly: false,
+          maxAge: SESSION_METADATA_MAX_AGE_SECONDS,
+          path: "/",
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+        },
+      );
+    }
   }
 
   if (pathname === "/farm") {

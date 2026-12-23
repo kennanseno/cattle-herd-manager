@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { getAllHealth, createHealth, createFinance } from "@/lib/data";
+import { getAllHealth, createHealth } from "@/lib/data";
 import type { HealthRecord } from "@/types";
+import { healthSchema } from "@/lib/validation";
 
 export async function GET() {
   try {
@@ -12,28 +13,18 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json() as Omit<HealthRecord, "id" | "createdAt" | "updatedAt">;
-    if (!body.recordDate || !body.vaccinationType || !body.tagNumbers) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Request body must contain valid JSON." }, { status: 400 });
     }
-    const record = await createHealth(body);
-
-    // Auto-create finance expense when a cost is recorded
-    const cost = parseFloat(body.cost);
-    if (!isNaN(cost) && cost > 0) {
-      const tagLabel = body.tagNumbers === "ALL" ? "All Cattle" : body.tagNumbers;
-      const firstTag = body.tagNumbers === "ALL" ? "" : body.tagNumbers.split(",")[0].trim();
-      await createFinance({
-        type: "expense",
-        date: body.recordDate,
-        category: "Veterinary",
-        amount: String(cost),
-        description: `${body.vaccinationType} – ${tagLabel}`,
-        notes: body.notes || "",
-        relatedTagNumber: firstTag,
-      });
+    const parsed = healthSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the health record details and try again." }, { status: 400 });
     }
-
+    const parsedBody = parsed.data as Omit<HealthRecord, "id" | "createdAt" | "updatedAt">;
+    const record = await createHealth(parsedBody);
     return NextResponse.json(record, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Failed to create health record" }, { status: 500 });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { getCattleByTag, updateCattle, softDeleteCattle, getAllCattle } from "@/lib/data";
+import { getCattleByTag, updateCattle, softDeleteCattle } from "@/lib/data";
 import type { Cattle } from "@/types";
+import { cattleUpdateSchema } from "@/lib/validation";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -16,17 +17,23 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const body = await request.json() as Partial<Cattle>;
-
-    // If changing tag number, check uniqueness
-    if (body.tagNumber && body.tagNumber !== id) {
-      const all = await getAllCattle();
-      if (all.some((c) => c.tagNumber === body.tagNumber && c.tagNumber !== id)) {
-        return NextResponse.json({ error: "Tag number already exists" }, { status: 409 });
-      }
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Request body must contain valid JSON." }, { status: 400 });
     }
 
-    const updated = await updateCattle(id, body);
+    const parsed = cattleUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the cattle details and try again." }, { status: 400 });
+    }
+
+    if (parsed.data.tagNumber !== undefined && parsed.data.tagNumber !== id) {
+      return NextResponse.json({ error: "Cattle tag numbers cannot be renamed." }, { status: 400 });
+    }
+
+    const updated = await updateCattle(id, parsed.data as Partial<Cattle>);
     if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
     return NextResponse.json(updated);
   } catch {

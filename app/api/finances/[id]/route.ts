@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getFinanceById, updateFinance, deleteFinance } from "@/lib/data";
 import type { FinanceRecord } from "@/types";
+import { financeUpdateSchema } from "@/lib/validation";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -16,8 +17,21 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const body = await request.json() as Partial<FinanceRecord>;
-    const updated = await updateFinance(id, body);
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Request body must contain valid JSON." }, { status: 400 });
+    }
+    const parsed = financeUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the transaction details and try again." }, { status: 400 });
+    }
+    const updated = await updateFinance(id, {
+      ...parsed.data,
+      dateTo: parsed.data.dateTo || undefined,
+      amount: parsed.data.amount === undefined ? undefined : String(parsed.data.amount),
+    } as Partial<FinanceRecord>);
     if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
     return NextResponse.json(updated);
   } catch {

@@ -66,6 +66,7 @@ Supabase migration before using the control.
 ## Local setup and troubleshooting
 
 1. Configure the Supabase project URL and publishable/anon key in `.env.local`.
+   Set `SESSION_METADATA_SECRET` to a random server-only value for signed inactivity expiry.
 2. Apply all files in `supabase/migrations/` to the Supabase project.
 3. For immediate registration, disable email confirmation in Supabase Auth.
 4. Restart the Next.js server after environment changes.

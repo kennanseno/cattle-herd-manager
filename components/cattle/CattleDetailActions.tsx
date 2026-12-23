@@ -52,7 +52,7 @@ export function CattleDetailActions({ cattle, allCattle }: CattleDetailActionsPr
   async function handleArchive() {
     setArchiving(true)
     try {
-      const res = await fetch(`/api/cattle/${cattle.tagNumber}`, { method: "DELETE" })
+      const res = await fetch(`/api/cattle/${encodeURIComponent(cattle.tagNumber)}`, { method: "DELETE" })
       if (!res.ok) throw new Error("Failed")
       toast.success(`${cattle.tagNumber} archived`)
       router.push("/cattle")

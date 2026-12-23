@@ -40,10 +40,9 @@ export function LoadingProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!navigationActive) {
-      return
-    }
-    setNavigationActive(false)
+    if (!navigationActive) return
+    const timeout = window.setTimeout(() => setNavigationActive(false), 0)
+    return () => window.clearTimeout(timeout)
   }, [pathname, navigationActive])
 
   useEffect(() => {
@@ -54,14 +53,14 @@ export function LoadingProvider({ children }: { children: React.ReactNode }) {
       Promise.resolve().then(() => setNavigationActive(true))
     }
 
-    window.history.pushState = function (data: any, title: string, url?: string | URL | null) {
+    window.history.pushState = function (data: unknown, title: string, url?: string | URL | null) {
       startNavigation()
-      return originalPushState.apply(this, [data, title, url])
+      return originalPushState.call(this, data, title, url)
     }
 
-    window.history.replaceState = function (data: any, title: string, url?: string | URL | null) {
+    window.history.replaceState = function (data: unknown, title: string, url?: string | URL | null) {
       startNavigation()
-      return originalReplaceState.apply(this, [data, title, url])
+      return originalReplaceState.call(this, data, title, url)
     }
 
     const onPopState = () => startNavigation()

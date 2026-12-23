@@ -9,7 +9,7 @@ import {
   createSessionMetadata,
   SESSION_METADATA_COOKIE,
   SESSION_METADATA_MAX_AGE_SECONDS,
-  serializeSessionMetadata,
+  serializeSignedSessionMetadata,
 } from "@/lib/session-expiry";
 
 export type AuthFormState = {
@@ -35,10 +35,13 @@ const registerSchema = z.object({
 });
 
 async function startSessionExpiryWindow() {
+  const signedMetadata = await serializeSignedSessionMetadata(createSessionMetadata());
+  if (!signedMetadata) return;
+
   const cookieStore = await cookies();
   cookieStore.set(
     SESSION_METADATA_COOKIE,
-    serializeSessionMetadata(createSessionMetadata()),
+    signedMetadata,
     {
       httpOnly: false,
       maxAge: SESSION_METADATA_MAX_AGE_SECONDS,

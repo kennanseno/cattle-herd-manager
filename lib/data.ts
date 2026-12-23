@@ -187,11 +187,24 @@ export async function getCattleByTag(tagNumber: string): Promise<Cattle | undefi
 }
 
 export async function createCattle(data: Omit<Cattle, "createdAt" | "updatedAt">): Promise<Cattle> {
-  const { supabase, farm } = await getFarmContext();
-  const { data: row, error } = await supabase.from("cattle")
-    .insert({ ...toCattle(data), farm_id: farm.id }).select("*").single();
+  const { supabase } = await getFarmContext();
+  const { data: row, error } = await supabase.rpc("create_cattle_with_optional_breeding", {
+    payload: {
+      tagNumber: data.tagNumber,
+      nickname: data.nickname,
+      dateOfBirth: data.dateOfBirth,
+      sireTagNumber: data.sireTagNumber,
+      damTagNumber: data.damTagNumber,
+      sex: data.sex,
+      breed: data.breed,
+      birthWeight: data.birthWeight,
+      weaningWeight: data.weaningWeight,
+      status: data.status,
+      notes: data.notes,
+    },
+  }).single();
   if (error) throw new Error(`Could not create cattle record: ${error.message}`);
-  return fromCattle(row);
+  return fromCattle(row as DbRow);
 }
 
 export async function updateCattle(tagNumber: string, data: Partial<Cattle>): Promise<Cattle | null> {
@@ -249,9 +262,15 @@ export async function updateBreeding(id: string, data: Partial<BreedingRecord>):
   if (data.breedDate && data.breedDate !== existing.breedDate) {
     updated.possibleCalvingDate = calcCalvingDate(data.breedDate);
   }
-  if (data.actualCalvingDate && data.actualCalvingDate !== existing.actualCalvingDate) {
-    updated.breedDate = calcBreedDate(data.actualCalvingDate);
-    updated.possibleCalvingDate = data.actualCalvingDate;
+  if (data.actualCalvingDate !== undefined && data.actualCalvingDate !== existing.actualCalvingDate) {
+    if (data.actualCalvingDate) {
+      updated.breedDate = calcBreedDate(data.actualCalvingDate);
+      updated.possibleCalvingDate = data.actualCalvingDate;
+    } else {
+      updated.actualCalvingDate = "";
+      updated.possibleCalvingDate = calcCalvingDate(updated.breedDate);
+      if (updated.status === "calved") updated.status = "pending";
+    }
   }
   const { supabase, farm } = await getFarmContext();
   const { data: row, error } = await supabase.from("breeding").update(toBreeding(updated))
@@ -296,11 +315,19 @@ export async function getHealthById(id: string): Promise<HealthRecord | undefine
 }
 
 export async function createHealth(data: Omit<HealthRecord, "id" | "createdAt" | "updatedAt">): Promise<HealthRecord> {
-  const { supabase, farm } = await getFarmContext();
-  const { data: row, error } = await supabase.from("health")
-    .insert({ ...toHealth({ ...data, id: uuidv4() }), farm_id: farm.id }).select("*").single();
+  const { supabase } = await getFarmContext();
+  const { data: row, error } = await supabase.rpc("create_health_with_optional_finance", {
+    payload: {
+      recordDate: data.recordDate,
+      vaccinationType: data.vaccinationType,
+      tagNumbers: data.tagNumbers,
+      veterinarian: data.veterinarian,
+      cost: data.cost,
+      notes: data.notes,
+    },
+  }).single();
   if (error) throw new Error(`Could not create health record: ${error.message}`);
-  return fromHealth(row);
+  return fromHealth(row as DbRow);
 }
 
 export async function updateHealth(id: string, data: Partial<HealthRecord>): Promise<HealthRecord | null> {
@@ -376,18 +403,8 @@ export async function getSettings(): Promise<FarmSettings> {
 }
 
 export async function saveSettings(settings: FarmSettings): Promise<FarmSettings> {
-  const { supabase, farm } = await getFarmContext();
-  const { error: farmError } = await supabase.from("farms").update({ name: settings.farmName })
-    .eq("id", farm.id);
-  if (farmError) throw new Error(`Could not save farm name: ${farmError.message}`);
-  const { error } = await supabase.from("farm_settings").upsert({
-    farm_id: farm.id,
-    owner_name: settings.ownerName,
-    address: settings.address,
-    phone: settings.phone,
-    email: settings.email,
-    website: settings.website,
-  });
+  const { supabase } = await getFarmContext();
+  const { error } = await supabase.rpc("save_farm_settings", { payload: settings });
   if (error) throw new Error(`Could not save farm settings: ${error.message}`);
   return settings;
 }

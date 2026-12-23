@@ -33,15 +33,20 @@ function formatAxisValue(value: number) {
   return `${Number((value / divisor).toFixed(1))}${suffix}`
 }
 
-function TooltipContent({ payload, label }: any) {
+interface TooltipPayloadItem {
+  name?: string | number
+  value?: string | number
+}
+
+function TooltipContent({ payload, label }: { payload?: readonly TooltipPayloadItem[]; label?: string | number }) {
   if (!payload || payload.length === 0) return null
   return (
     <div className="rounded-md bg-primary px-3 py-2 text-xs text-primary-foreground">
       <div className="font-semibold">{label}</div>
-      {payload.map((p: any) => (
-        <div key={p.name} className="flex items-center justify-between gap-4">
-          <span className="text-muted-foreground">{p.name}:</span>
-          <span className="font-medium">{formatPHP(p.value)}</span>
+      {payload.map((item) => (
+        <div key={String(item.name)} className="flex items-center justify-between gap-4">
+          <span className="text-muted-foreground">{item.name}:</span>
+          <span className="font-medium">{formatPHP(item.value ?? 0)}</span>
         </div>
       ))}
     </div>

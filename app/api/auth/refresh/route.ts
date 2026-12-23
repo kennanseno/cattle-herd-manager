@@ -3,15 +3,15 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   createSessionMetadata,
-  parseSessionMetadata,
+  parseSignedSessionMetadata,
+  serializeSignedSessionMetadata,
   SESSION_METADATA_COOKIE,
   SESSION_METADATA_MAX_AGE_SECONDS,
-  serializeSessionMetadata,
 } from "@/lib/session-expiry";
 
 export async function POST() {
   const cookieStore = await cookies();
-  const metadata = parseSessionMetadata(cookieStore.get(SESSION_METADATA_COOKIE)?.value);
+  const metadata = await parseSignedSessionMetadata(cookieStore.get(SESSION_METADATA_COOKIE)?.value);
   if (metadata && metadata.expiresAt <= Date.now()) {
     return NextResponse.json({ error: "Your session has expired. Please log in again." }, { status: 401 });
   }
@@ -28,9 +28,13 @@ export async function POST() {
   }
 
   const renewedMetadata = createSessionMetadata();
+  const signedMetadata = await serializeSignedSessionMetadata(renewedMetadata);
+  if (!signedMetadata) {
+    return NextResponse.json({ error: "Session renewal is unavailable until server metadata signing is configured." }, { status: 503 });
+  }
   cookieStore.set(
     SESSION_METADATA_COOKIE,
-    serializeSessionMetadata(renewedMetadata),
+    signedMetadata,
     {
       httpOnly: false,
       maxAge: SESSION_METADATA_MAX_AGE_SECONDS,

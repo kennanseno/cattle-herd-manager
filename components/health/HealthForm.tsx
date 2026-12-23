@@ -94,7 +94,7 @@ export function HealthForm({ open, onOpenChange, record, allCattle, onSuccess }:
         setSelectedTags([])
       }
     }
-  }, [open, record])
+  }, [open, record, reset])
   /* eslint-enable react-hooks/set-state-in-effect */
 
   function toggleTag(tag: string) {

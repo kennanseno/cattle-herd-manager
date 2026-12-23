@@ -102,7 +102,7 @@ export function CattleTable({ cattle }: CattleTableProps) {
     if (!deleteTarget) return
     setDeleting(true)
     try {
-      const res = await fetch(`/api/cattle/${deleteTarget.tagNumber}`, { method: "DELETE" })
+      const res = await fetch(`/api/cattle/${encodeURIComponent(deleteTarget.tagNumber)}`, { method: "DELETE" })
       if (!res.ok) throw new Error("Failed to archive")
       toast.success(`${deleteTarget.tagNumber} archived`)
       startTransition(() => router.refresh())

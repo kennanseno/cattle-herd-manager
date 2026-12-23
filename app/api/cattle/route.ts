@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { getAllCattle, createCattle, autoCreateBreedingForCalf } from "@/lib/data";
+import { getAllCattle, createCattle } from "@/lib/data";
 import type { Cattle } from "@/types";
+import { cattleSchema } from "@/lib/validation";
 
 export async function GET(request: Request) {
   try {
@@ -16,27 +17,33 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json() as Omit<Cattle, "createdAt" | "updatedAt">;
-
-    if (!body.tagNumber || !body.dateOfBirth || !body.sex || !body.breed) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Request body must contain valid JSON." }, { status: 400 });
     }
+
+    const parsed = cattleSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the cattle details and try again." }, { status: 400 });
+    }
+
+    const cattleBody = parsed.data as Omit<Cattle, "createdAt" | "updatedAt">;
 
     // Check tag uniqueness
     const existing = await getAllCattle();
-    if (existing.some((c) => c.tagNumber === body.tagNumber)) {
+    if (existing.some((c) => c.tagNumber === cattleBody.tagNumber)) {
       return NextResponse.json({ error: "Tag number already exists" }, { status: 409 });
     }
 
-    const cattle = await createCattle(body);
-
-    // Auto-create breeding record if dam is known
-    if (cattle.damTagNumber) {
-      await autoCreateBreedingForCalf(cattle);
-    }
-
+    const cattle = await createCattle(cattleBody);
     return NextResponse.json(cattle, { status: 201 });
-  } catch {
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (/duplicate|already exists|23505/i.test(message)) {
+      return NextResponse.json({ error: "Tag number already exists" }, { status: 409 });
+    }
     return NextResponse.json({ error: "Failed to create cattle" }, { status: 500 });
   }
 }

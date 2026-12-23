@@ -40,13 +40,14 @@ export function CattlePDFButton({ cattle, allCattle, settings }: CattlePDFButton
 
       // Log the generation so it appears in the certificate history.
       try {
-        await fetch(`/api/cattle/${encodeURIComponent(cattle.tagNumber)}/pdf-exports`, {
+        const historyResponse = await fetch(`/api/cattle/${encodeURIComponent(cattle.tagNumber)}/pdf-exports`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ id: certificateId, generatedAt, ownerName: trimmedOwnerName, notes, sampleCopy }),
         })
+        if (!historyResponse.ok) throw new Error("Failed to record export history")
       } catch {
-        // The PDF already downloaded; failing to log history shouldn't block the user.
+        toast.error("PDF downloaded, but the export history could not be saved")
       }
       setOpen(false)
       setOwnerName("")

@@ -186,7 +186,7 @@ export function CattleForm({ open, onOpenChange, cattle, allCattle, onSuccess }:
         damTagNumber: damTag,
       }
 
-      const url = isEditing ? `/api/cattle/${cattle.tagNumber}` : "/api/cattle"
+      const url = isEditing ? `/api/cattle/${encodeURIComponent(cattle.tagNumber)}` : "/api/cattle"
       const method = isEditing ? "PUT" : "POST"
 
       const res = await fetch(url, {

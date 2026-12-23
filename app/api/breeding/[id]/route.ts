@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getBreedingById, updateBreeding, deleteBreeding } from "@/lib/data";
 import type { BreedingRecord } from "@/types";
+import { breedingUpdateSchema } from "@/lib/validation";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -16,8 +17,17 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const body = await request.json() as Partial<BreedingRecord>;
-    const updated = await updateBreeding(id, body);
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Request body must contain valid JSON." }, { status: 400 });
+    }
+    const parsed = breedingUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the breeding details and try again." }, { status: 400 });
+    }
+    const updated = await updateBreeding(id, parsed.data as Partial<BreedingRecord>);
     if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
     return NextResponse.json(updated);
   } catch {

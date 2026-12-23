@@ -67,6 +67,7 @@ secrets with a `NEXT_PUBLIC_` prefix.
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | App authentication and database | Supabase project API settings |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | App authentication and database | Supabase project API settings |
+| `SESSION_METADATA_SECRET` | Recommended; signs inactivity metadata server-side | Generate with `openssl rand -hex 32` |
 | `NEXT_PUBLIC_SITE_URL` | Optional canonical URL for social metadata | Your production domain |
 
 The app also accepts `NEXT_PUBLIC_SUPABASE_ANON_KEY` as a backward-compatible

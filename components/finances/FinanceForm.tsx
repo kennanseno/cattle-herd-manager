@@ -112,7 +112,7 @@ export function FinanceForm({ open, onOpenChange, record, allCattle, onSuccess }
         relatedTagNumber: record?.relatedTagNumber || "",
       })
     }
-  }, [open, record])
+  }, [open, record, reset])
 
   const txType = watch("type")
 

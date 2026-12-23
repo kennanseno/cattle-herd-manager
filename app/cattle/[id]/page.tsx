@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation"
 import Link from "next/link"
 import { getAllCattle } from "@/lib/data"
-import { formatDate, getAgeInYears, getAgeInMonths, isCalf, formatAgeWithMonths } from "@/lib/utils"
+import { formatDate, getAgeInMonths, isCalf, formatAgeWithMonths } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -44,9 +44,6 @@ export default async function CattleDetailPage({ params }: { params: Promise<{ i
     return `${formatAgeWithMonths(dob)} old`
   }
 
-  const ageMonths = getAgeInMonths(cattle.dateOfBirth)
-  const ageYears = getAgeInYears(cattle.dateOfBirth)
-  const remainingMonths = ageMonths - ageYears * 12
   const ageLabel = formatAgeWithMonths(cattle.dateOfBirth)
 
   const statusColors: Record<Cattle["status"], string> = {

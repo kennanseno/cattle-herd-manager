@@ -2,7 +2,7 @@ import {
   Document, Page, Text, View, StyleSheet, pdf,
 } from "@react-pdf/renderer"
 import type { Cattle, FarmSettings } from "@/types"
-import { formatDate, getAgeInYears, getAgeInMonths, formatAgeWithMonths } from "@/lib/utils"
+import { formatDate, formatAgeWithMonths } from "@/lib/utils"
 
 const ACCENT = "#1f472f"
 const GOLD = "#9a7b2f"
@@ -368,7 +368,6 @@ export async function generateCattlePDF(
   } catch (err) {
     // If pdf-lib isn't available or processing fails, continue with original blob
     // This should not block the download.
-    // eslint-disable-next-line no-console
     console.warn('Failed to embed PDF metadata, continuing with original PDF.', err)
   }
 

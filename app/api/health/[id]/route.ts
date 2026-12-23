@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getHealthById, updateHealth, deleteHealth } from "@/lib/data";
 import type { HealthRecord } from "@/types";
+import { healthUpdateSchema } from "@/lib/validation";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -16,8 +17,17 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const body = await request.json() as Partial<HealthRecord>;
-    const updated = await updateHealth(id, body);
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Request body must contain valid JSON." }, { status: 400 });
+    }
+    const parsed = healthUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the health record details and try again." }, { status: 400 });
+    }
+    const updated = await updateHealth(id, parsed.data as Partial<HealthRecord>);
     if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
     return NextResponse.json(updated);
   } catch {
