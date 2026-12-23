@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getHealthById, updateHealth, deleteHealth } from "@/lib/data";
+import { getHealthById, updateHealth, deleteHealth, restoreHealth } from "@/lib/data";
 import type { HealthRecord } from "@/types";
 import { healthUpdateSchema } from "@/lib/validation";
 
@@ -32,6 +32,17 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     return NextResponse.json(updated);
   } catch {
     return NextResponse.json({ error: "Failed to update record" }, { status: 500 });
+  }
+}
+
+export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params;
+    const success = await restoreHealth(id);
+    if (!success) return NextResponse.json({ error: "Not found or already active" }, { status: 404 });
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json({ error: "Failed to restore record" }, { status: 500 });
   }
 }
 

@@ -30,7 +30,7 @@ const protectedPagePaths = new Set([
 
 function isTenantDataApi(pathname: string): boolean {
   return pathname === "/api/auth/delete-account" ||
-    /^\/api\/(cattle(?:\/[^/]+)?|cattle\/[^/]+\/pdf-exports|breeding(?:\/[^/]+)?|health(?:\/[^/]+)?|finances(?:\/[^/]+)?|settings)$/.test(pathname);
+    /^\/api\/(cattle(?:\/[^/]+)?|cattle\/[^/]+\/pdf-exports|breeding(?:\/[^/]+)?|health(?:\/[^/]+)?|finances(?:\/[^/]+)?|settings|audit)$/.test(pathname);
 }
 
 function copyCookies(from: NextResponse, to: NextResponse) {

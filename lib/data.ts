@@ -1,6 +1,7 @@
 import { calcBreedDate, calcCalvingDate, nowISO } from "@/lib/utils";
 import { getFarmContext } from "@/lib/supabase/farm";
 import type {
+  AuditHistoryRecord,
   BreedingRecord,
   Cattle,
   FarmSettings,
@@ -175,7 +176,7 @@ function fromPdfExport(row: DbRow): PdfExportRecord {
 
 export async function getAllCattle(): Promise<Cattle[]> {
   const { supabase, farm } = await getFarmContext();
-  const { data, error } = await supabase.from("cattle").select("*").eq("farm_id", farm.id).order("tag_number");
+  const { data, error } = await supabase.from("cattle").select("*").eq("farm_id", farm.id).is("deleted_at", null).order("tag_number");
   if (error) throw new Error(`Could not load cattle records: ${error.message}`);
   return (data ?? []).map((row) => fromCattle(row));
 }
@@ -187,7 +188,7 @@ export async function getActiveCattle(): Promise<Cattle[]> {
 export async function getCattleByTag(tagNumber: string): Promise<Cattle | undefined> {
   const { supabase, farm } = await getFarmContext();
   const { data, error } = await supabase.from("cattle").select("*")
-    .eq("farm_id", farm.id).eq("tag_number", tagNumber).maybeSingle();
+    .eq("farm_id", farm.id).eq("tag_number", tagNumber).is("deleted_at", null).maybeSingle();
   if (error) throw new Error(`Could not load cattle record: ${error.message}`);
   return data ? fromCattle(data) : undefined;
 }
@@ -219,13 +220,23 @@ export async function createCattle(data: Omit<Cattle, "createdAt" | "updatedAt">
 export async function updateCattle(tagNumber: string, data: Partial<Cattle>): Promise<Cattle | null> {
   const { supabase, farm } = await getFarmContext();
   const { data: row, error } = await supabase.from("cattle").update(toCattle(data))
-    .eq("farm_id", farm.id).eq("tag_number", tagNumber).select("*").maybeSingle();
+    .eq("farm_id", farm.id).eq("tag_number", tagNumber).is("deleted_at", null).select("*").maybeSingle();
   if (error) throw new Error(`Could not update cattle record: ${error.message}`);
   return row ? fromCattle(row) : null;
 }
 
 export async function softDeleteCattle(tagNumber: string): Promise<boolean> {
-  return (await updateCattle(tagNumber, { status: "archived" })) !== null;
+  const { supabase } = await getFarmContext();
+  const { data, error } = await supabase.rpc("soft_delete_cattle", { target_tag: tagNumber });
+  if (error) throw new Error(`Could not archive cattle record: ${error.message}`);
+  return data === true;
+}
+
+export async function restoreCattle(tagNumber: string): Promise<boolean> {
+  const { supabase } = await getFarmContext();
+  const { data, error } = await supabase.rpc("restore_cattle", { target_tag: tagNumber });
+  if (error) throw new Error(`Could not restore cattle record: ${error.message}`);
+  return data === true;
 }
 
 // ─── BREEDING ──────────────────────────────────────────────────────────────
@@ -233,7 +244,7 @@ export async function softDeleteCattle(tagNumber: string): Promise<boolean> {
 export async function getAllBreeding(): Promise<BreedingRecord[]> {
   const { supabase, farm } = await getFarmContext();
   const { data, error } = await supabase.from("breeding").select("*")
-    .eq("farm_id", farm.id).order("breed_date", { ascending: false });
+    .eq("farm_id", farm.id).is("deleted_at", null).order("breed_date", { ascending: false });
   if (error) throw new Error(`Could not load breeding records: ${error.message}`);
   return (data ?? []).map((row) => fromBreeding(row));
 }
@@ -283,17 +294,23 @@ export async function updateBreeding(id: string, data: Partial<BreedingRecord>):
   }
   const { supabase, farm } = await getFarmContext();
   const { data: row, error } = await supabase.from("breeding").update(toBreeding(updated))
-    .eq("farm_id", farm.id).eq("id", id).select("*").maybeSingle();
+    .eq("farm_id", farm.id).eq("id", id).is("deleted_at", null).select("*").maybeSingle();
   if (error) throw new Error(`Could not update breeding record: ${error.message}`);
   return row ? fromBreeding(row) : null;
 }
 
+export async function restoreBreeding(id: string): Promise<boolean> {
+  const { supabase } = await getFarmContext();
+  const { data, error } = await supabase.rpc("restore_record", { target_table: "breeding", target_id: id });
+  if (error) throw new Error(`Could not restore breeding record: ${error.message}`);
+  return data === true;
+}
+
 export async function deleteBreeding(id: string): Promise<boolean> {
-  const { supabase, farm } = await getFarmContext();
-  const { data, error } = await supabase.from("breeding").delete()
-    .eq("farm_id", farm.id).eq("id", id).select("id").maybeSingle();
+  const { supabase } = await getFarmContext();
+  const { data, error } = await supabase.rpc("soft_delete_record", { target_table: "breeding", target_id: id });
   if (error) throw new Error(`Could not delete breeding record: ${error.message}`);
-  return data !== null;
+  return data === true;
 }
 
 export async function autoCreateBreedingForCalf(calf: Cattle): Promise<void> {
@@ -314,7 +331,7 @@ export async function autoCreateBreedingForCalf(calf: Cattle): Promise<void> {
 export async function getAllHealth(): Promise<HealthRecord[]> {
   const { supabase, farm } = await getFarmContext();
   const { data, error } = await supabase.from("health").select("*")
-    .eq("farm_id", farm.id).order("record_date", { ascending: false });
+    .eq("farm_id", farm.id).is("deleted_at", null).order("record_date", { ascending: false });
   if (error) throw new Error(`Could not load health records: ${error.message}`);
   return (data ?? []).map((row) => fromHealth(row));
 }
@@ -342,17 +359,23 @@ export async function createHealth(data: Omit<HealthRecord, "id" | "createdAt" |
 export async function updateHealth(id: string, data: Partial<HealthRecord>): Promise<HealthRecord | null> {
   const { supabase, farm } = await getFarmContext();
   const { data: row, error } = await supabase.from("health").update(toHealth(data))
-    .eq("farm_id", farm.id).eq("id", id).select("*").maybeSingle();
+    .eq("farm_id", farm.id).eq("id", id).is("deleted_at", null).select("*").maybeSingle();
   if (error) throw new Error(`Could not update health record: ${error.message}`);
   return row ? fromHealth(row) : null;
 }
 
+export async function restoreHealth(id: string): Promise<boolean> {
+  const { supabase } = await getFarmContext();
+  const { data, error } = await supabase.rpc("restore_record", { target_table: "health", target_id: id });
+  if (error) throw new Error(`Could not restore health record: ${error.message}`);
+  return data === true;
+}
+
 export async function deleteHealth(id: string): Promise<boolean> {
-  const { supabase, farm } = await getFarmContext();
-  const { data, error } = await supabase.from("health").delete()
-    .eq("farm_id", farm.id).eq("id", id).select("id").maybeSingle();
+  const { supabase } = await getFarmContext();
+  const { data, error } = await supabase.rpc("soft_delete_record", { target_table: "health", target_id: id });
   if (error) throw new Error(`Could not delete health record: ${error.message}`);
-  return data !== null;
+  return data === true;
 }
 
 // ─── FINANCES ──────────────────────────────────────────────────────────────
@@ -360,7 +383,7 @@ export async function deleteHealth(id: string): Promise<boolean> {
 export async function getAllFinances(): Promise<FinanceRecord[]> {
   const { supabase, farm } = await getFarmContext();
   const { data, error } = await supabase.from("finances").select("*")
-    .eq("farm_id", farm.id).order("date", { ascending: false });
+    .eq("farm_id", farm.id).is("deleted_at", null).order("date", { ascending: false });
   if (error) throw new Error(`Could not load finance records: ${error.message}`);
   return (data ?? []).map((row) => fromFinance(row));
 }
@@ -380,17 +403,23 @@ export async function createFinance(data: Omit<FinanceRecord, "id" | "createdAt"
 export async function updateFinance(id: string, data: Partial<FinanceRecord>): Promise<FinanceRecord | null> {
   const { supabase, farm } = await getFarmContext();
   const { data: row, error } = await supabase.from("finances").update(toFinance(data))
-    .eq("farm_id", farm.id).eq("id", id).select("*").maybeSingle();
+    .eq("farm_id", farm.id).eq("id", id).is("deleted_at", null).select("*").maybeSingle();
   if (error) throw new Error(`Could not update finance record: ${error.message}`);
   return row ? fromFinance(row) : null;
 }
 
+export async function restoreFinance(id: string): Promise<boolean> {
+  const { supabase } = await getFarmContext();
+  const { data, error } = await supabase.rpc("restore_record", { target_table: "finances", target_id: id });
+  if (error) throw new Error(`Could not restore finance record: ${error.message}`);
+  return data === true;
+}
+
 export async function deleteFinance(id: string): Promise<boolean> {
-  const { supabase, farm } = await getFarmContext();
-  const { data, error } = await supabase.from("finances").delete()
-    .eq("farm_id", farm.id).eq("id", id).select("id").maybeSingle();
+  const { supabase } = await getFarmContext();
+  const { data, error } = await supabase.rpc("soft_delete_record", { target_table: "finances", target_id: id });
   if (error) throw new Error(`Could not delete finance record: ${error.message}`);
-  return data !== null;
+  return data === true;
 }
 
 // ─── SETTINGS ──────────────────────────────────────────────────────────────
@@ -419,6 +448,26 @@ export async function saveSettings(settings: FarmSettings): Promise<FarmSettings
 }
 
 // ─── PDF EXPORTS ─────────────────────────────────────────────────────────────
+
+export async function getAuditHistory(limit = 100): Promise<AuditHistoryRecord[]> {
+  const { supabase, farm } = await getFarmContext();
+  const { data, error } = await supabase
+    .from("audit_history")
+    .select("id, table_name, record_key, action, old_data, new_data, created_at")
+    .eq("farm_id", farm.id)
+    .order("created_at", { ascending: false })
+    .limit(Math.min(Math.max(limit, 1), 500));
+  if (error) throw new Error(`Could not load audit history: ${error.message}`);
+  return (data ?? []).map((row) => ({
+    id: text(row.id),
+    tableName: text(row.table_name) as AuditHistoryRecord["tableName"],
+    recordKey: text(row.record_key),
+    action: text(row.action) as AuditHistoryRecord["action"],
+    oldData: (row.old_data as Record<string, unknown> | null) ?? null,
+    newData: (row.new_data as Record<string, unknown> | null) ?? null,
+    createdAt: text(row.created_at),
+  }));
+}
 
 export async function getAllPdfExports(): Promise<PdfExportRecord[]> {
   const { supabase, farm } = await getFarmContext();

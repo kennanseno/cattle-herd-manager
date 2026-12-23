@@ -74,6 +74,16 @@ export interface FarmSettings {
   website: string;
 }
 
+export interface AuditHistoryRecord {
+  id: string;
+  tableName: "cattle" | "breeding" | "health" | "finances";
+  recordKey: string;
+  action: "insert" | "update" | "delete";
+  oldData: Record<string, unknown> | null;
+  newData: Record<string, unknown> | null;
+  createdAt: string;
+}
+
 export interface PdfExportRecord {
   id: string; // UUID printed on the certificate as its unique identifier
   tagNumber: string; // cattle the certificate was generated for

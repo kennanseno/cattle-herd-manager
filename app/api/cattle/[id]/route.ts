@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCattleByTag, updateCattle, softDeleteCattle } from "@/lib/data";
+import { getCattleByTag, updateCattle, softDeleteCattle, restoreCattle } from "@/lib/data";
 import type { Cattle } from "@/types";
 import { cattleUpdateSchema } from "@/lib/validation";
 
@@ -38,6 +38,17 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     return NextResponse.json(updated);
   } catch {
     return NextResponse.json({ error: "Failed to update cattle" }, { status: 500 });
+  }
+}
+
+export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params;
+    const success = await restoreCattle(id);
+    if (!success) return NextResponse.json({ error: "Not found or already active" }, { status: 404 });
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json({ error: "Failed to restore cattle" }, { status: 500 });
   }
 }
 
