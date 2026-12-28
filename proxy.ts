@@ -19,6 +19,10 @@ const publicPaths = new Set([
   "/opengraph-image",
 ]);
 const sessionApiPaths = new Set(["/api/auth/logout", "/api/auth/refresh"]);
+
+function isPublicPath(pathname: string): boolean {
+  return publicPaths.has(pathname) || pathname.startsWith("/share/");
+}
 const protectedPagePaths = new Set([
   "/dashboard",
   "/cattle",
@@ -30,7 +34,7 @@ const protectedPagePaths = new Set([
 
 function isTenantDataApi(pathname: string): boolean {
   return pathname === "/api/auth/delete-account" ||
-    /^\/api\/(cattle(?:\/[^/]+)?|cattle\/[^/]+\/pdf-exports|breeding(?:\/[^/]+)?|health(?:\/[^/]+)?|finances(?:\/[^/]+)?|settings|audit)$/.test(pathname);
+    /^\/api\/(cattle(?:\/[^/]+)?|cattle\/[^/]+\/pdf-exports|cattle\/[^/]+\/shares|breeding(?:\/[^/]+)?|health(?:\/[^/]+)?|finances(?:\/[^/]+)?|settings|audit)$/.test(pathname);
 }
 
 function copyCookies(from: NextResponse, to: NextResponse) {
@@ -56,7 +60,7 @@ export async function proxy(request: NextRequest) {
 
   const config = getSupabasePublicConfig();
   if (!config) {
-    if (publicPaths.has(pathname)) {
+    if (isPublicPath(pathname)) {
       return NextResponse.next();
     }
 
@@ -114,7 +118,7 @@ export async function proxy(request: NextRequest) {
 
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) {
-    if (publicPaths.has(pathname)) {
+    if (isPublicPath(pathname)) {
       return response;
     }
 
@@ -124,7 +128,7 @@ export async function proxy(request: NextRequest) {
     return copyCookies(response, NextResponse.redirect(loginUrl));
   }
 
-  if (publicPaths.has(pathname)) {
+  if (isPublicPath(pathname)) {
     return response;
   }
 

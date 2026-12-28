@@ -180,7 +180,7 @@ function PedigreeBlock({
   )
 }
 
-function CattlePDFDocument({ cattle, allCattle, settings, certificateId, generatedAt, ownerName, sampleCopy }: {
+export function CattlePDFDocument({ cattle, allCattle, settings, certificateId, generatedAt, ownerName, sampleCopy }: {
   cattle: Cattle
   allCattle: Cattle[]
   settings: FarmSettings
@@ -326,7 +326,7 @@ function CattlePDFDocument({ cattle, allCattle, settings, certificateId, generat
   )
 }
 
-export async function generateCattlePDF(
+export async function createCattlePDFBlob(
   cattle: Cattle,
   allCattle: Cattle[],
   settings: FarmSettings,
@@ -334,7 +334,7 @@ export async function generateCattlePDF(
   generatedAt: string,
   ownerName: string,
   sampleCopy = false,
-): Promise<void> {
+): Promise<Blob> {
   const blob = await pdf(
     <CattlePDFDocument
       cattle={cattle}
@@ -347,29 +347,41 @@ export async function generateCattlePDF(
     />
   ).toBlob()
 
-  // Try to enrich PDF metadata using pdf-lib; fall back to the original blob if something fails.
-  let outBlob: Blob = blob
   try {
     const arrayBuffer = await blob.arrayBuffer()
     const { PDFDocument } = await import('pdf-lib')
     const pdfDoc = await PDFDocument.load(arrayBuffer)
-
-    // Set standard metadata fields
     pdfDoc.setTitle(certificateId)
     pdfDoc.setAuthor(settings.ownerName || settings.farmName || "")
     pdfDoc.setSubject(`Certificate of Ownership — ${cattle.tagNumber}${settings.farmName ? ` — ${settings.farmName}` : ""}`)
     const keywords = ["cattle", "certificate", cattle.tagNumber, cattle.breed || "", settings.farmName || ""].filter(Boolean)
     pdfDoc.setKeywords(keywords)
-
     const modified = await pdfDoc.save()
-    // Create a fresh Uint8Array view to ensure a concrete ArrayBuffer-backed type
-    const modifiedUint8 = new Uint8Array(modified)
-    outBlob = new Blob([modifiedUint8], { type: 'application/pdf' })
+    return new Blob([new Uint8Array(modified)], { type: 'application/pdf' })
   } catch (err) {
-    // If pdf-lib isn't available or processing fails, continue with original blob
-    // This should not block the download.
     console.warn('Failed to embed PDF metadata, continuing with original PDF.', err)
+    return blob
   }
+}
+
+export async function generateCattlePDF(
+  cattle: Cattle,
+  allCattle: Cattle[],
+  settings: FarmSettings,
+  certificateId: string,
+  generatedAt: string,
+  ownerName: string,
+  sampleCopy = false,
+): Promise<void> {
+  const outBlob = await createCattlePDFBlob(
+    cattle,
+    allCattle,
+    settings,
+    certificateId,
+    generatedAt,
+    ownerName,
+    sampleCopy,
+  )
 
   const url = URL.createObjectURL(outBlob)
   const a = document.createElement("a")

@@ -94,6 +94,17 @@ export interface AuditHistoryRecord {
   createdAt: string;
 }
 
+export interface CattlePDFShare {
+  id: string;
+  certificateId: string;
+  token: string;
+  url: string;
+  ownerName: string;
+  expiresAt: string;
+  revokedAt: string;
+  createdAt: string;
+}
+
 export interface PdfExportRecord {
   id: string; // UUID printed on the certificate as its unique identifier
   tagNumber: string; // cattle the certificate was generated for
