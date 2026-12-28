@@ -118,6 +118,19 @@ export function CattleDetailActions({ cattle, allCattle }: CattleDetailActionsPr
                     <p className="text-sm font-medium">
                       {new Date(e.generatedAt).toLocaleString()}
                     </p>
+                    <p className="text-xs font-medium text-muted-foreground">
+                      {e.generationType === "share_link" ? "Share link created" : "PDF downloaded"}
+                    </p>
+                    {e.generationType === "share_link" && e.shareExpiresAt ? (
+                      <p className="text-xs text-muted-foreground">
+                        {e.shareStatus === "revoked"
+                          ? "Revoked"
+                          : e.shareStatus === "expired"
+                            ? "Expired"
+                            : "Active"}{" "}
+                        · expires {new Date(e.shareExpiresAt).toLocaleString()}
+                      </p>
+                    ) : null}
                     {e.sampleCopy ? (
                       <p className="text-xs font-medium text-amber-700">Sample copy</p>
                     ) : null}
@@ -131,8 +144,8 @@ export function CattleDetailActions({ cattle, allCattle }: CattleDetailActionsPr
                         {e.notes}
                       </p>
                     ) : null}
-                    <p className="truncate font-mono text-xs text-muted-foreground" title={e.id}>
-                      {e.id}
+                    <p className="truncate font-mono text-xs text-muted-foreground" title={e.certificateId}>
+                      {e.certificateId}
                     </p>
                   </div>
                   <Button
@@ -142,7 +155,7 @@ export function CattleDetailActions({ cattle, allCattle }: CattleDetailActionsPr
                     title="Copy certificate ID"
                     onClick={async () => {
                       try {
-                        await navigator.clipboard.writeText(e.id)
+                        await navigator.clipboard.writeText(e.certificateId)
                         toast.success("Certificate ID copied")
                       } catch {
                         toast.error("Failed to copy")

@@ -165,11 +165,13 @@ function toFinance(row: Partial<FinanceRecord>) {
 function fromPdfExport(row: DbRow): PdfExportRecord {
   return {
     id: text(row.id),
+    certificateId: text(row.id),
     tagNumber: text(row.tag_number),
     generatedAt: text(row.generated_at),
     ownerName: text(row.owner_name),
     notes: text(row.notes),
     sampleCopy: row.sample_copy === true,
+    generationType: "download",
   };
 }
 

@@ -106,10 +106,15 @@ export interface CattlePDFShare {
 }
 
 export interface PdfExportRecord {
-  id: string; // UUID printed on the certificate as its unique identifier
+  id: string; // Unique history record identifier
+  certificateId: string; // UUID printed on the certificate
   tagNumber: string; // cattle the certificate was generated for
   generatedAt: string; // ISO timestamp of when the PDF was generated
   ownerName: string; // new owner named for the certificate
   notes: string; // optional context for why the PDF was exported
   sampleCopy?: boolean; // whether the exported PDF has a SAMPLE COPY watermark
+  generationType: "download" | "share_link";
+  shareExpiresAt?: string | null;
+  shareRevokedAt?: string | null;
+  shareStatus?: "active" | "expired" | "revoked";
 }

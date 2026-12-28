@@ -117,16 +117,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     if (shareError) throw shareError;
 
-    await supabase.from("pdf_exports").upsert({
-      farm_id: farm.id,
-      id: certificateId,
-      tag_number: id,
-      generated_at: new Date().toISOString(),
-      owner_name: parsed.data.ownerName,
-      notes: parsed.data.notes,
-      sample_copy: parsed.data.sampleCopy,
-    }, { onConflict: "farm_id,id" });
-
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
     return NextResponse.json({
       id: share.id,

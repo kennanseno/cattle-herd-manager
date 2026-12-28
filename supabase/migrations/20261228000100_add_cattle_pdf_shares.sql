@@ -38,7 +38,12 @@ create index cattle_pdf_shares_token_idx
 
 alter table public.cattle_pdf_shares enable row level security;
 revoke all on table public.cattle_pdf_shares from anon, authenticated;
-grant select on table public.cattle_pdf_shares to authenticated;
+grant select, insert on table public.cattle_pdf_shares to authenticated;
+
+create policy "Farm owners can create cattle PDF shares"
+  on public.cattle_pdf_shares for insert
+  to authenticated
+  with check ((select public.user_owns_farm(farm_id)));
 
 create policy "Farm owners can view cattle PDF shares"
   on public.cattle_pdf_shares for select
